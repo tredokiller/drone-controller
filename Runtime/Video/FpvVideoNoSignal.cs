@@ -9,6 +9,8 @@ namespace UForce.FpvFlight.Video
 		private const string SHADER_RESOURCE = "UForce/FpvFlight/FpvNoSignal";
 
 		private static readonly int r_intensityId = Shader.PropertyToID("_Intensity");
+		private static readonly int r_osdTextureId = Shader.PropertyToID("_OsdTex");
+		private static readonly int r_osdOnId = Shader.PropertyToID("_OsdOn");
 
 		private static Material s_material;
 
@@ -18,8 +20,9 @@ namespace UForce.FpvFlight.Video
 			s_material = null;
 		}
 
-		// intensity 0..1: 1 full static, lower values darker.
-		public static void Render(RenderTexture target, float intensity = 1f)
+		// intensity 0..1: 1 full static, lower values darker. osd (premultiplied alpha, for example the last picture of
+		// FpvOsdCamera.Texture) is drawn clean over the static, as goggles keep their own OSD without a picture; null: none.
+		public static void Render(RenderTexture target, float intensity = 1f, Texture osd = null)
 		{
 			if (target == null)
 			{
@@ -43,6 +46,8 @@ namespace UForce.FpvFlight.Video
 			}
 
 			s_material.SetFloat(r_intensityId, Mathf.Clamp01(intensity));
+			s_material.SetFloat(r_osdOnId, osd != null ? 1f : 0f);
+			s_material.SetTexture(r_osdTextureId, osd);
 			Graphics.Blit(null, target, s_material);
 		}
 	}

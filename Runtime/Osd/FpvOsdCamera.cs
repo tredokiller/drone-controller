@@ -5,8 +5,9 @@ using UnityEngine.Rendering.Universal;
 namespace UForce.FpvFlight.Osd
 {
 	// Renders the OSD canvas with its own camera into a transparent texture that FpvVideoCamera composites over the
-	// finished video, so the OSD stays crisp under lens water and fisheye but fades with the signal, as in Interceptor
-	// Drones (HudOriginCameraBinder). The OSD therefore reaches every output of the video texture (web page, second monitor).
+	// finished video, so the OSD stays crisp under lens water and fisheye. It fades with the signal, as in Interceptor
+	// Drones (HudOriginCameraBinder), unless FpvVideoCamera.IsOsdAffectedBySignal is off. The OSD therefore reaches every
+	// output of the video texture (web page, second monitor).
 	[DisallowMultipleComponent]
 	[RequireComponent(typeof(FpvVideoCamera))]
 	public sealed class FpvOsdCamera : MonoBehaviour
@@ -26,6 +27,8 @@ namespace UForce.FpvFlight.Osd
 		private RenderTexture _texture;
 
 		public Canvas Canvas => _canvas;
+		// The OSD as it was last rendered (premultiplied alpha); it keeps that picture while the video camera is off.
+		public RenderTexture Texture => _texture;
 
 		private void Awake()
 		{

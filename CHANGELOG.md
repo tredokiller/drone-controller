@@ -5,6 +5,7 @@
 ### Added
 
 - FPV video (`Video`) and the Interceptor Drones OSD (`Osd`), ported from Interceptor Drones. `FpvVideoNoSignal` draws the no-signal static into a video output.
+- OSD independent of the signal: with `FpvVideoCamera.IsOsdAffectedBySignal` off (`SetOsdAffectedBySignal`), the OSD stays clean over the interference and the static instead of fading with the picture, and gets a dark edge that grows with the interference, so white text stays readable over bright static. `FpvVideoNoSignal.Render` takes an OSD texture to draw over the static, and `FpvOsdCamera.Texture` gives the last OSD picture.
 - Radio channels as in Interceptor Drones' TX12 layout: payload arm (SF), detonate (SD), camera tilt (SC, 3 positions), thermal (SA), with gamepad and keyboard bindings. `RcAuxState`, press counters and `SwitchChanged`.
 - Horizon flight mode; the 3-position mode switch defaults to angle / horizon / acro.
 - Arming inhibits: payload armed, crashed, held after a respawn, external. Arming is blocked at 1% battery or less.

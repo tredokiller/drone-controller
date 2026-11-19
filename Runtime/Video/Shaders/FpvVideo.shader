@@ -46,6 +46,8 @@ Shader "UForce/FPV Flight/Video"
             // OSD in its own texture (FpvOsdCamera), premultiplied alpha.
             TEXTURE2D(_HudTex);
             float _HudOn;
+            // 1: the OSD shares the signal noise and fades with the picture. 0: it stays clean over them.
+            float _HudSignalCoupling;
             // Heat of thermal signatures (FpvThermalSignature) in camera frame space.
             TEXTURE2D(_ThermalMask);
             float4 _ThermalMaskTexelSize;
@@ -104,6 +106,22 @@ Shader "UForce/FPV Flight/Video"
                 return color;
             }
 
+            // The widest OSD alpha around a pixel, within a radius in video pixels: where the OSD's dark edge goes.
+            float FpvHudEdge(float2 uv, float radius)
+            {
+                float2 step = _VideoTexelSize.xy * radius;
+                float edge = 0.0;
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv + float2(step.x, 0.0), 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv - float2(step.x, 0.0), 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv + float2(0.0, step.y), 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv - float2(0.0, step.y), 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv + step * 0.7071, 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv - step * 0.7071, 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv + float2(step.x, -step.y) * 0.7071, 0.0).a);
+                edge = max(edge, SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv + float2(-step.x, step.y) * 0.7071, 0.0).a);
+                return edge;
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -145,11 +163,25 @@ Shader "UForce/FPV Flight/Video"
                     finalColor = float3(gray, gray, gray);
                 }
 
-                // OSD over the recoloured picture: its own colour in any mode, with the same signal noise,
-                // and it disappears with the picture when the signal is lost. Premultiplied alpha (UI and TMP write it so).
-                float signal = 1.0 - saturate(_NoiseOpacity);
+                // OSD over the recoloured picture, in its own colour in any mode. Coupled to the signal it gets the same
+                // noise and disappears with the picture when the signal is lost, as an OSD the drone draws into its video;
+                // uncoupled it stays clean over the interference and the static, as an OSD the goggles draw from telemetry.
+                // Premultiplied alpha (UI and TMP write it so).
+                float coupling = saturate(_HudSignalCoupling);
+                float signal = lerp(1.0, 1.0 - saturate(_NoiseOpacity), coupling);
                 float4 hud = SAMPLE_TEXTURE2D_LOD(_HudTex, sampler_LinearClamp, uv, 0.0) * saturate(_HudOn);
-                finalColor = finalColor * (1.0 - hud.a * signal) + (hud.rgb + signalNoise * hud.a) * signal;
+
+                // White OSD text is lost in bright static, so an uncoupled OSD gets a dark edge that grows with the
+                // interference and the static; a clean picture keeps the OSD as it was.
+                float disturbance = saturate(max(_NoiseOpacity, _FpvVideoInterference.x) * 3.0) * (1.0 - coupling) * saturate(_HudOn);
+                [branch]
+                if (disturbance > 0.001)
+                {
+                    float radius = max(1.5, _VideoTexelSize.w / 540.0);
+                    float edge = max(FpvHudEdge(uv, radius), FpvHudEdge(uv, radius * 2.0) * 0.6);
+                    finalColor *= 1.0 - 0.9 * edge * disturbance;
+                }
+                finalColor = finalColor * (1.0 - hud.a * signal) + (hud.rgb + signalNoise * hud.a * coupling) * signal;
 
                 return half4(finalColor, 1.0);
             }

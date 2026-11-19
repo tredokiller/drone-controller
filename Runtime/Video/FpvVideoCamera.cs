@@ -42,6 +42,7 @@ namespace UForce.FpvFlight.Video
 		private static readonly int r_seasonId = Shader.PropertyToID("_Season");
 		private static readonly int r_hudTextureId = Shader.PropertyToID("_HudTex");
 		private static readonly int r_hudOnId = Shader.PropertyToID("_HudOn");
+		private static readonly int r_hudSignalCouplingId = Shader.PropertyToID("_HudSignalCoupling");
 		private static readonly int r_thermalMaskId = Shader.PropertyToID("_ThermalMask");
 		private static readonly int r_thermalMaskTexelSizeId = Shader.PropertyToID("_ThermalMaskTexelSize");
 		private static readonly int r_thermalMaskOnId = Shader.PropertyToID("_ThermalMaskOn");
@@ -64,6 +65,8 @@ namespace UForce.FpvFlight.Video
 		[SerializeField] private bool _isHdrGradingForced = true;
 		[Tooltip("Thermal background by season: x spring, y summer, z autumn, w winter. All zero: by brightness.")]
 		[SerializeField] private Vector4 _season;
+		[Tooltip("On: the OSD gets the signal noise and disappears with the picture, as an OSD the drone draws into its video. Off: it stays clean over the interference and the static, as an OSD the goggles draw from telemetry.")]
+		[SerializeField] private bool _isOsdAffectedBySignal = true;
 
 		private readonly Vector4[] r_emptyLensDrops = new Vector4[MAX_LENS_DROPS];
 
@@ -91,6 +94,7 @@ namespace UForce.FpvFlight.Video
 		public FpvVideoProfile Profile => _profile;
 		public FpvVideoCameraMode Mode => _mode;
 		public float SignalLoss => _signalLoss;
+		public bool IsOsdAffectedBySignal => _isOsdAffectedBySignal;
 		public float ExposureEv => _exposureEv;
 		public float MeteredLuminance => _metered;
 		public bool IsLookOn => _profile != null;
@@ -232,6 +236,12 @@ namespace UForce.FpvFlight.Video
 			_hudTexture = texture;
 		}
 
+		// False keeps the OSD clean and on top whatever the signal; true gives it the signal noise and fades it with the picture.
+		public void SetOsdAffectedBySignal(bool isAffected)
+		{
+			_isOsdAffectedBySignal = isAffected;
+		}
+
 		public void SetLensWater(Vector4[] drops, Vector4[] shapes, Vector4[] snow, int dropCount, float wetness)
 		{
 			if (_material == null)
@@ -318,6 +328,7 @@ namespace UForce.FpvFlight.Video
 			}
 
 			_material.SetFloat(r_hudOnId, _hudTexture != null ? 1f : 0f);
+			_material.SetFloat(r_hudSignalCouplingId, _isOsdAffectedBySignal ? 1f : 0f);
 			if (_hudTexture != null)
 			{
 				_material.SetTexture(r_hudTextureId, _hudTexture);
