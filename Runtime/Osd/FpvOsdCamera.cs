@@ -1,13 +1,14 @@
 using UForce.FpvFlight.Video;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
 
 namespace UForce.FpvFlight.Osd
 {
 	// Renders the OSD canvas with its own camera into a transparent texture that FpvVideoCamera composites over the
 	// finished video, so the OSD stays crisp under lens water and fisheye. It fades with the signal, as in Interceptor
 	// Drones (HudOriginCameraBinder), unless FpvVideoCamera.IsOsdAffectedBySignal is off. The OSD therefore reaches every
-	// output of the video texture (web page, second monitor).
+	// output of the video texture (web page, second monitor). The canvas is scaled from that texture, not from the screen.
 	[DisallowMultipleComponent]
 	[RequireComponent(typeof(FpvVideoCamera))]
 	public sealed class FpvOsdCamera : MonoBehaviour
@@ -24,6 +25,7 @@ namespace UForce.FpvFlight.Osd
 		private FpvVideoCamera _video;
 		private Camera _osdCamera;
 		private Canvas _canvas;
+		private CanvasScaler _scaler;
 		private RenderTexture _texture;
 
 		public Canvas Canvas => _canvas;
@@ -123,6 +125,7 @@ namespace UForce.FpvFlight.Osd
 			_canvas.renderMode = RenderMode.ScreenSpaceCamera;
 			_canvas.worldCamera = _osdCamera;
 			SetLayer(_canvas.transform, _osdLayer);
+			_scaler = FpvOsdCanvasScaling.TakeOver(_canvas);
 		}
 
 		private void EnsureTexture(Camera videoCamera)
@@ -143,6 +146,7 @@ namespace UForce.FpvFlight.Osd
 			};
 			_texture.Create();
 			_osdCamera.targetTexture = _texture;
+			FpvOsdCanvasScaling.Fit(_scaler, width, height);
 		}
 
 		private void ReleaseTexture()

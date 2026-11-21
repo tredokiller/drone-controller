@@ -35,6 +35,10 @@
   - `SetSpeedVisible` is removed, because a layout does that;
   - without a camera, the horizon follows the telemetry attitude.
 
+### Fixed
+
+- The OSD of `FpvOsdCamera` and `FpvOsdPreview` is scaled from its texture, not from the screen: in a video smaller than the screen (a second monitor, a picture-in-picture window) it came out enlarged and showed little more than its reticle.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added

@@ -5,8 +5,9 @@ using UnityEngine.UI;
 namespace UForce.FpvFlight.Osd
 {
 	// The OSD without a drone, for menus: its own camera renders a picture and the real OSD prefab with fixed telemetry
-	// into an opaque texture of the requested size. Size it like the drone video (for example the screen), so the canvas
-	// scaler lays the OSD out as in flight. The rig sits far below the world on one layer, so no other camera sees it.
+	// into an opaque texture of the requested size. The canvas is scaled from that texture, as in flight, so a texture of
+	// the drone video's aspect shows the OSD laid out as in flight at any size. The rig sits far below the world on one
+	// layer, so no other camera sees it.
 	[DisallowMultipleComponent]
 	public sealed class FpvOsdPreview : MonoBehaviour
 	{
@@ -15,6 +16,7 @@ namespace UForce.FpvFlight.Osd
 
 		private Camera _camera;
 		private RenderTexture _texture;
+		private CanvasScaler _scaler;
 		private FpvOsdView _view;
 
 		public RenderTexture Texture => _texture;
@@ -69,6 +71,7 @@ namespace UForce.FpvFlight.Osd
 			_texture.Create();
 			_camera.targetTexture = _texture;
 			_camera.aspect = (float)width / height;
+			FpvOsdCanvasScaling.Fit(_scaler, width, height);
 		}
 
 		private void OnDestroy()
@@ -106,6 +109,8 @@ namespace UForce.FpvFlight.Osd
 			osd.planeDistance = 0.5f;
 			osd.sortingOrder = 1;
 			SetLayer(osd.transform, layer);
+			_scaler = FpvOsdCanvasScaling.TakeOver(osd);
+			FpvOsdCanvasScaling.Fit(_scaler, _texture.width, _texture.height);
 
 			_view = osd.GetComponent<FpvOsdView>();
 			if (_view != null)
