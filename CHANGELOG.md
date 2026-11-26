@@ -4,6 +4,14 @@
 
 ### Added
 
+- Camera-drone flight (DJI Mavic class) with a `PositionHoldProfile`:
+  - Cine / Normal / Sport speed modes and ATTI without GNSS;
+  - position hold with braking, altitude hold on the throttle centre, and a slower descent near the ground;
+  - return to home on the pilot's button, link loss or low battery, landing at critical battery;
+  - motors stop after a touchdown.
+
+  New API: `FlightMode.PositionCine` / `PositionNormal` / `PositionSport` / `Attitude`, `FailsafeSettings.Procedure` (Drop, Hover, Land, ReturnHome) with `FailsafeStage.Procedure`, `IGnssModel`, `RcCommand.ReturnHome`, `FpvFlightController.SetPositionHold` / `SetGnssModel` / `SetHomePoint`, `FlightBodyState.HeightAboveGround`, and assisted fields in `FlightTelemetry`. Drones without the profile fly exactly as before.
+
 - FPV video (`Video`) and the Interceptor Drones OSD (`Osd`), ported from Interceptor Drones. `FpvVideoNoSignal` draws the no-signal static into a video output.
 - OSD independent of the signal: with `FpvVideoCamera.IsOsdAffectedBySignal` off (`SetOsdAffectedBySignal`), the OSD stays clean over the interference and the static instead of fading with the picture, and gets a dark edge that grows with the interference, so white text stays readable over bright static. `FpvVideoNoSignal.Render` takes an OSD texture to draw over the static, and `FpvOsdCamera.Texture` gives the last OSD picture.
 - Radio channels as in Interceptor Drones' TX12 layout: payload arm (SF), detonate (SD), camera tilt (SC, 3 positions), thermal (SA), with gamepad and keyboard bindings. `RcAuxState`, press counters and `SwitchChanged`.

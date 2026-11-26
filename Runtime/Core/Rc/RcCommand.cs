@@ -11,8 +11,10 @@ namespace UForce.FpvFlight.Rc
 		public readonly float Throttle;
 		public readonly bool ArmSwitch;
 		public readonly FlightMode Mode;
+		// Camera drones: the return-to-home button is held. Each press starts or cancels a return (PositionHoldProfile only).
+		public readonly bool ReturnHome;
 
-		public RcCommand(float roll, float pitch, float yaw, float throttle, bool armSwitch, FlightMode mode)
+		public RcCommand(float roll, float pitch, float yaw, float throttle, bool armSwitch, FlightMode mode, bool returnHome = false)
 		{
 			Roll = Mathf.Clamp(roll, -1f, 1f);
 			Pitch = Mathf.Clamp(pitch, -1f, 1f);
@@ -20,14 +22,17 @@ namespace UForce.FpvFlight.Rc
 			Throttle = Mathf.Clamp01(throttle);
 			ArmSwitch = armSwitch;
 			Mode = mode;
+			ReturnHome = returnHome;
 		}
 
 		public static RcCommand Neutral => new(0f, 0f, 0f, 0f, false, FlightMode.Acro);
 
-		public RcCommand WithCenteredSticks(float throttle) => new(0f, 0f, 0f, throttle, ArmSwitch, Mode);
+		public RcCommand WithCenteredSticks(float throttle) => new(0f, 0f, 0f, throttle, ArmSwitch, Mode, ReturnHome);
 
-		public RcCommand WithArmSwitch(bool armSwitch) => new(Roll, Pitch, Yaw, Throttle, armSwitch, Mode);
+		public RcCommand WithArmSwitch(bool armSwitch) => new(Roll, Pitch, Yaw, Throttle, armSwitch, Mode, ReturnHome);
 
-		public RcCommand WithMode(FlightMode mode) => new(Roll, Pitch, Yaw, Throttle, ArmSwitch, mode);
+		public RcCommand WithMode(FlightMode mode) => new(Roll, Pitch, Yaw, Throttle, ArmSwitch, mode, ReturnHome);
+
+		public RcCommand WithReturnHome(bool returnHome) => new(Roll, Pitch, Yaw, Throttle, ArmSwitch, Mode, returnHome);
 	}
 }

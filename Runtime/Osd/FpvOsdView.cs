@@ -350,6 +350,10 @@ namespace UForce.FpvFlight.Osd
 				{
 					FlightMode.Angle => "ANGLE",
 					FlightMode.Horizon => "HORIZON",
+					FlightMode.PositionCine => "CINE",
+					FlightMode.PositionNormal => "NORMAL",
+					FlightMode.PositionSport => "SPORT",
+					FlightMode.Attitude => "ATTI",
 					_ => "ACRO"
 				};
 			}
@@ -431,6 +435,7 @@ namespace UForce.FpvFlight.Osd
 			string warning = data.FailsafeStage switch
 			{
 				FailsafeStage.StageTwo => "FAILSAFE",
+				FailsafeStage.Procedure => "FAILSAFE",
 				FailsafeStage.StageOne => "RXLOSS",
 				_ => !data.IsArmed && (data.ArmingBlockReason & ArmingBlockReason.RxLoss) != 0 ? "RXLOSS" : null
 			};

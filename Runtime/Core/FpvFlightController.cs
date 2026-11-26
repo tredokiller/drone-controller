@@ -1,5 +1,6 @@
 using System;
 using UForce.FpvFlight.Airframe;
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Control;
 using UForce.FpvFlight.Environment;
 using UForce.FpvFlight.Interceptor;
@@ -30,6 +31,8 @@ namespace UForce.FpvFlight
 		[SerializeField] private FlightControllerProfile _profile;
 		[Tooltip("Optional. Flies with Interceptor Drones' flight model and this preset instead of the Betaflight physics.")]
 		[SerializeField] private InterceptorFlightProfile _interceptorFlight;
+		[Tooltip("Optional. Camera-drone flight: speed modes, position and altitude hold, landing and return to home.")]
+		[SerializeField] private PositionHoldProfile _positionHold;
 		[Tooltip("Warhead or other payload carried on top of the frame and battery, kg.")]
 		[SerializeField, Min(0f)] private float _payloadMass;
 		[SerializeField, Range(0f, 1f)] private float _initialStateOfCharge = 1f;
@@ -42,6 +45,9 @@ namespace UForce.FpvFlight
 		private Rigidbody _rigidbody;
 		private FpvFlightSimulation _simulation;
 		private IWindProvider _windProvider;
+		private IGnssModel _gnssModel;
+		private bool _hasHomePoint;
+		private Vector3 _homePoint;
 		private float _time;
 		private bool _wasArmed;
 		private FailsafeStage _previousFailsafeStage;
@@ -65,6 +71,7 @@ namespace UForce.FpvFlight
 		public RatesProfile Rates => _rates;
 		public FlightControllerProfile Profile => _profile;
 		public InterceptorFlightProfile InterceptorFlight => _interceptorFlight;
+		public PositionHoldProfile PositionHold => _positionHold;
 		public FpvFlightSimulation Simulation => _simulation;
 		public Rigidbody Body => _rigidbody;
 		public Vector3 Velocity => _rigidbody ? _rigidbody.linearVelocity : Vector3.zero;
@@ -117,6 +124,13 @@ namespace UForce.FpvFlight
 			_simulation.SetPayloadMass(_payloadMass);
 			_simulation.SetBattery(_battery, _initialStateOfCharge);
 			_simulation.SetInterceptorFlight(_interceptorFlight);
+			_simulation.SetPositionHold(_positionHold);
+			_simulation.SetGnssModel(_gnssModel);
+			if (_hasHomePoint)
+			{
+				_simulation.SetHomePoint(_homePoint);
+			}
+
 			ApplyRigidbodySetup();
 		}
 
@@ -141,7 +155,9 @@ namespace UForce.FpvFlight
 
 			_time += deltaTime;
 			bool isGrounded = _interceptorFlight && IsGrounded(_interceptorFlight.GroundHeight);
-			FlightBodyState body = new(_rigidbody.position, _rigidbody.rotation, _rigidbody.linearVelocity, _rigidbody.angularVelocity, isGrounded);
+			float heightAboveGround = _positionHold && !_interceptorFlight ? SenseGround(_positionHold.GroundSensingRange) : float.PositiveInfinity;
+			FlightBodyState body = new(_rigidbody.position, _rigidbody.rotation, _rigidbody.linearVelocity, _rigidbody.angularVelocity, isGrounded,
+				heightAboveGround);
 			WindSample wind = _windProvider != null && !_interceptorFlight ? _windProvider.Sample(body.Position, _time) : WindSample.Calm;
 			FlightStepResult result = _simulation.Step(command, body, wind, Physics.gravity.magnitude, deltaTime);
 
@@ -181,6 +197,28 @@ namespace UForce.FpvFlight
 			}
 		}
 
+		// Downward sensors of a camera drone: distance to the nearest surface below that is not the drone, or +Infinity.
+		private float SenseGround(float range)
+		{
+			if (range <= 0f)
+			{
+				return float.PositiveInfinity;
+			}
+
+			int count = gameObject.scene.GetPhysicsScene().Raycast(_rigidbody.position, Vector3.down, r_recoverHits, range, ~0, QueryTriggerInteraction.Ignore);
+			float nearest = float.PositiveInfinity;
+			for (int index = 0; index < count; index++)
+			{
+				RaycastHit hit = r_recoverHits[index];
+				if (hit.rigidbody != _rigidbody && !hit.collider.transform.IsChildOf(transform) && hit.distance < nearest)
+				{
+					nearest = hit.distance;
+				}
+			}
+
+			return nearest;
+		}
+
 		// Interceptor Drones' CheckGrounded: anything but the drone itself within the ground radius.
 		private bool IsGrounded(float radius)
 		{
@@ -202,6 +240,37 @@ namespace UForce.FpvFlight
 			Initialize();
 			_simulation?.SetInterceptorFlight(interceptorFlight);
 			ApplyRigidbodySetup();
+		}
+
+		// Null: the Betaflight flight of the radio's mode. A profile: assisted camera-drone flight.
+		public void SetPositionHold(PositionHoldProfile positionHold)
+		{
+			_positionHold = positionHold;
+			Initialize();
+			_simulation?.SetPositionHold(positionHold);
+		}
+
+		// Kept across Configure. Null: GNSS always available.
+		public void SetGnssModel(IGnssModel gnssModel)
+		{
+			_gnssModel = gnssModel;
+			Initialize();
+			_simulation?.SetGnssModel(gnssModel);
+		}
+
+		// The point an assisted drone returns to, kept across Configure. Without one it records where it is armed.
+		public void SetHomePoint(Vector3 point)
+		{
+			_hasHomePoint = true;
+			_homePoint = point;
+			Initialize();
+			_simulation?.SetHomePoint(point);
+		}
+
+		public void ClearHomePoint()
+		{
+			_hasHomePoint = false;
+			_simulation?.ClearHomePoint();
 		}
 
 		public void SetLinkModel(IRcLinkModel linkModel)

@@ -1,5 +1,6 @@
 using System;
 using UForce.FpvFlight.Airframe;
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Control;
 using UForce.FpvFlight.Environment;
 using UForce.FpvFlight.Interceptor;
@@ -27,6 +28,7 @@ namespace UForce.FpvFlight
 		private readonly BatteryModel r_battery = new();
 		private readonly RateController r_rateController = new();
 		private readonly InterceptorFlightModel r_interceptorModel = new();
+		private readonly AssistedFlightController r_assisted = new();
 		private readonly uint r_seed;
 
 		private AirframeDefinition _airframe;
@@ -39,6 +41,8 @@ namespace UForce.FpvFlight
 		private float _payloadMass;
 		private ArmingInhibit _armingInhibits;
 		private InterceptorFlightProfile _interceptor;
+		private PositionHoldProfile _positionHold;
+		private IGnssModel _gnssModel;
 
 		public FpvFlightSimulation(AirframeDefinition airframe, BatteryDefinition battery, RatesProfile rates, FlightControllerProfile profile, uint seed = 1u)
 		{
@@ -69,9 +73,28 @@ namespace UForce.FpvFlight
 		public BatteryModel BatteryState => r_battery;
 		public RcLink Link => r_link;
 		public ArmingInhibit ArmingInhibits => _armingInhibits;
+		// Set: the drone flies assisted, as a camera drone (position and altitude hold, speed modes, return to home).
+		public PositionHoldProfile PositionHold => _positionHold;
+		public AssistedFlightController Assisted => r_assisted;
+		private bool IsAssisted => _positionHold && !_interceptor;
 
 		// Null means an ideal link.
 		public void SetLinkModel(IRcLinkModel linkModel) => _linkModel = linkModel;
+
+		// Null means GNSS always available.
+		public void SetGnssModel(IGnssModel gnssModel) => _gnssModel = gnssModel;
+
+		// Null: the Betaflight flight of the radio's mode. A profile: assisted camera-drone flight.
+		public void SetPositionHold(PositionHoldProfile positionHold)
+		{
+			_positionHold = positionHold;
+			r_assisted.Reset();
+		}
+
+		// The point a return flies to. Without one the drone records the position where it is armed.
+		public void SetHomePoint(Vector3 point) => r_assisted.SetHomePoint(point);
+
+		public void ClearHomePoint() => r_assisted.ClearHomePoint();
 
 		public void SetPayloadMass(float payloadMass) => _payloadMass = Mathf.Max(0f, payloadMass);
 
@@ -110,6 +133,7 @@ namespace UForce.FpvFlight
 			r_arming.ForceDisarm();
 			r_rateController.Reset();
 			r_interceptorModel.Reset();
+			r_assisted.Reset();
 		}
 
 		// Clears link, failsafe, arming, motor and loop state. The battery keeps its charge.
@@ -121,6 +145,7 @@ namespace UForce.FpvFlight
 			r_motor.Reset();
 			r_rateController.Reset();
 			r_interceptorModel.Reset();
+			r_assisted.Reset();
 			_random = new DeterministicRandom(r_seed ^ 0x5bd1e995u);
 			_telemetry = default;
 		}
@@ -137,7 +162,8 @@ namespace UForce.FpvFlight
 			r_link.Tick(command, linkState, deltaTime, _profile.LatencySlewRate);
 			bool isLinkHealthy = r_link.HasFrame && r_link.TimeSinceLastFrame < failsafeSettings.RxLossTimeout;
 
-			RcCommand control = r_failsafe.Process(r_link.Current, r_link.HasFrame, r_link.TimeSinceLastFrame, r_arming.IsArmed, failsafeSettings, out bool isFailsafeDrop);
+			RcCommand control = r_failsafe.Process(r_link.Current, r_link.HasFrame, r_link.TimeSinceLastFrame, r_arming.IsArmed, failsafeSettings, IsAssisted,
+				out bool isFailsafeDrop);
 			if (isFailsafeDrop)
 			{
 				r_arming.ForceDisarm();
@@ -155,7 +181,28 @@ namespace UForce.FpvFlight
 				return StepInterceptor(control, isArmed, isLinkHealthy, linkState, body, gravity, deltaTime);
 			}
 
-			float throttle = _profile.ApplyThrottleCurve(control.Throttle);
+			Quaternion rotation = body.Rotation;
+			float throttle;
+			Vector3 targetRate;
+			if (IsAssisted)
+			{
+				AssistedFlightOutput assisted = StepAssisted(control, isArmed, failsafeSettings.Procedure, body, gravity, deltaTime);
+				if (assisted.RequestDisarm)
+				{
+					r_arming.ForceDisarm();
+					r_rateController.Reset();
+					isArmed = false;
+				}
+
+				throttle = isArmed && !assisted.IsIdle ? ThrottleForThrust(assisted.Thrust) : 0f;
+				targetRate = ComputeAssistedTargetRate(assisted, rotation);
+			}
+			else
+			{
+				throttle = _profile.ApplyThrottleCurve(control.Throttle);
+				targetRate = ComputeTargetRate(control, rotation);
+			}
+
 			float motorCommand = isArmed ? ThrustModel.MotorCommand(throttle, _airframe.MotorIdle) : 0f;
 			r_motor.Update(motorCommand, deltaTime, _airframe.MotorTimeConstant);
 
@@ -163,16 +210,14 @@ namespace UForce.FpvFlight
 			float thrust = r_battery.Update(_battery, _airframe, referenceThrust, deltaTime);
 			float thrustScale = _battery ? r_battery.ThrustScale : 1f;
 
-			Quaternion rotation = body.Rotation;
 			Quaternion inverse = Quaternion.Inverse(rotation);
 			Vector3 bodyRate = inverse * body.AngularVelocity;
-			Vector3 targetRate = ComputeTargetRate(control, rotation);
 
 			Vector3 angularAcceleration = -bodyRate * _airframe.AngularDrag;
 			if (isArmed)
 			{
 				RateControllerSettings settings = CreateRateSettings(thrustScale);
-				bool isIntegrating = control.Throttle > INTEGRAL_MIN_THROTTLE;
+				bool isIntegrating = (IsAssisted ? throttle : control.Throttle) > INTEGRAL_MIN_THROTTLE;
 				angularAcceleration += r_rateController.Compute(targetRate, bodyRate, settings, isIntegrating, deltaTime);
 			}
 
@@ -189,8 +234,53 @@ namespace UForce.FpvFlight
 			Vector3 thrustForce = rotation * new Vector3(0f, thrust, 0f);
 
 			UpdateTelemetry(control, isLinkHealthy, linkState, throttle, thrust, thrustScale, gravity, targetRate, bodyRate, rotation, body.Velocity, airspeed);
+			if (IsAssisted)
+			{
+				UpdateAssistedTelemetry();
+			}
 
 			return new FlightStepResult(thrustForce, dragForce, rotation * angularAcceleration);
+		}
+
+		private AssistedFlightOutput StepAssisted(in RcCommand control, bool isArmed, FailsafeProcedure procedure, in FlightBodyState body, float gravity,
+			float deltaTime)
+		{
+			GnssState gnss = _gnssModel != null ? _gnssModel.Sample() : GnssState.Ideal;
+			return r_assisted.Compute(_positionHold, control, isArmed, r_failsafe.Stage, procedure, body, gnss, _battery, r_battery.StateOfCharge, TotalMass,
+				gravity, deltaTime);
+		}
+
+		// The throttle that makes the asked collective thrust with the battery's present sag; the motor lag is left to the loops.
+		private float ThrottleForThrust(float thrust)
+		{
+			float available = _airframe.MaxThrust * (_battery ? r_battery.ThrustScale : 1f);
+			if (thrust <= 0f || available <= 0f)
+			{
+				return 0f;
+			}
+
+			float output = ThrustModel.MotorOutputFromThrustFraction(thrust / available, _airframe.ThrustLinearity);
+			return Mathf.Clamp01(ThrustModel.ThrottleFromMotorCommand(output, _airframe.MotorIdle));
+		}
+
+		private Vector3 ComputeAssistedTargetRate(in AssistedFlightOutput assisted, Quaternion rotation)
+		{
+			float maxPitch = _rates.MaxPitchRate * Mathf.Deg2Rad;
+			float maxRoll = _rates.MaxRollRate * Mathf.Deg2Rad;
+			Vector3 tilt = AngleController.ComputeTiltRate(rotation, assisted.DesiredUp, _positionHold.TiltStrength);
+			return new Vector3(Mathf.Clamp(tilt.x, -maxPitch, maxPitch), assisted.YawRate * Mathf.Deg2Rad, Mathf.Clamp(tilt.z, -maxRoll, maxRoll));
+		}
+
+		private void UpdateAssistedTelemetry()
+		{
+			_telemetry.Mode = r_assisted.EffectiveMode;
+			_telemetry.AssistedState = r_assisted.State;
+			_telemetry.ReturnHomeReason = r_assisted.ReturnReason;
+			_telemetry.IsGnssAvailable = r_assisted.IsGnssAvailable;
+			_telemetry.GnssSatellites = r_assisted.GnssSatellites;
+			_telemetry.HasHome = r_assisted.HasHome;
+			_telemetry.HomeDistance = r_assisted.HomeDistance;
+			_telemetry.HomeHeight = r_assisted.HomeHeight;
 		}
 
 		// Interceptor Drones' Manual mode (DroneMovementController): linear stick rates with an almost instant response,

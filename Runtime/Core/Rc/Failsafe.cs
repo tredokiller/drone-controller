@@ -13,7 +13,12 @@ namespace UForce.FpvFlight.Rc
 		}
 
 		// Returns the command the flight controller uses this step. requestDisarm is true while stage 2 is active and the drone is armed.
-		public RcCommand Process(in RcCommand delivered, bool hasFrame, float timeSinceLastFrame, bool isArmed, FailsafeSettings settings, out bool requestDisarm)
+		public RcCommand Process(in RcCommand delivered, bool hasFrame, float timeSinceLastFrame, bool isArmed, FailsafeSettings settings, out bool requestDisarm) =>
+			Process(delivered, hasFrame, timeSinceLastFrame, isArmed, settings, false, out requestDisarm);
+
+		// isProcedureAvailable: the drone can fly the settings' procedure (it has a PositionHoldProfile). Otherwise it drops.
+		public RcCommand Process(in RcCommand delivered, bool hasFrame, float timeSinceLastFrame, bool isArmed, FailsafeSettings settings,
+			bool isProcedureAvailable, out bool requestDisarm)
 		{
 			requestDisarm = false;
 			bool isLinkHealthy = hasFrame && timeSinceLastFrame < settings.RxLossTimeout;
@@ -39,6 +44,12 @@ namespace UForce.FpvFlight.Rc
 			float lostFor = timeSinceLastFrame - settings.RxLossTimeout;
 			if (lostFor >= settings.FailsafeDelay)
 			{
+				if (isProcedureAvailable && settings.Procedure != FailsafeProcedure.Drop)
+				{
+					Stage = FailsafeStage.Procedure;
+					return delivered.WithCenteredSticks(ResolveStageOneThrottle(settings));
+				}
+
 				Stage = FailsafeStage.StageTwo;
 				requestDisarm = true;
 				return delivered.WithCenteredSticks(0f);

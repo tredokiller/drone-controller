@@ -1,3 +1,4 @@
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Rc;
 using UnityEditor;
 
@@ -18,6 +19,12 @@ namespace UForce.FpvFlight.Editor
 				EditorGUILayout.TextField("Rates target", $"R {telemetry.TargetRollRate:0}  P {telemetry.TargetPitchRate:0}  Y {telemetry.TargetYawRate:0} deg/s");
 				EditorGUILayout.TextField("Rates measured", $"R {telemetry.RollRate:0}  P {telemetry.PitchRate:0}  Y {telemetry.YawRate:0} deg/s");
 				EditorGUILayout.TextField("Motion", $"tilt {telemetry.TiltAngle:0}°, {telemetry.GroundSpeed * 3.6f:0} km/h ground, {telemetry.Airspeed * 3.6f:0} km/h air, {telemetry.VerticalSpeed:0.0} m/s vertical");
+				if (telemetry.AssistedState != AssistedFlightState.Off)
+				{
+					string gnss = telemetry.IsGnssAvailable ? $"GNSS {telemetry.GnssSatellites}" : "no GNSS";
+					string home = telemetry.HasHome ? $"home {telemetry.HomeDistance:0} m, H {telemetry.HomeHeight:0} m" : "no home";
+					EditorGUILayout.TextField("Assisted", $"{telemetry.AssistedState} {telemetry.ReturnHomeReason}, {gnss}, {home}");
+				}
 			}
 		}
 

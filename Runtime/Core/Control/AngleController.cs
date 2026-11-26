@@ -9,10 +9,13 @@ namespace UForce.FpvFlight.Control
 		private const float MIN_ERROR_ANGLE = 1e-5f;
 
 		// Returns the body rate in rad/s: x pitch (nose down +), z roll (left +); y is always 0 (yaw stays rate-based).
-		public static Vector3 ComputeTiltRate(Quaternion rotation, float rollStick, float pitchStick, float angleLimitDegrees, float strength)
+		public static Vector3 ComputeTiltRate(Quaternion rotation, float rollStick, float pitchStick, float angleLimitDegrees, float strength) =>
+			ComputeTiltRate(rotation, ComputeDesiredUp(rotation, rollStick, pitchStick, angleLimitDegrees), strength);
+
+		// The same towards a world-space direction for the body's up axis (the thrust direction of assisted flight).
+		public static Vector3 ComputeTiltRate(Quaternion rotation, Vector3 desiredUp, float strength)
 		{
 			Vector3 up = rotation * Vector3.up;
-			Vector3 desiredUp = ComputeDesiredUp(rotation, rollStick, pitchStick, angleLimitDegrees);
 
 			float angle = Vector3.Angle(up, desiredUp) * Mathf.Deg2Rad;
 			if (angle < MIN_ERROR_ANGLE)
@@ -45,7 +48,8 @@ namespace UForce.FpvFlight.Control
 		// Tilt angle from level in degrees: 0 level, 90 on its side, 180 inverted.
 		public static float GetTiltAngle(Quaternion rotation) => Vector3.Angle(rotation * Vector3.up, Vector3.up);
 
-		private static Vector3 GetHeading(Quaternion rotation)
+		// Level direction of the nose, also with the nose straight up or down.
+		public static Vector3 GetHeading(Quaternion rotation)
 		{
 			Vector3 forward = rotation * Vector3.forward;
 			Vector3 heading = Vector3.ProjectOnPlane(forward, Vector3.up);

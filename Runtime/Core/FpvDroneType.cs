@@ -1,4 +1,5 @@
 using UForce.FpvFlight.Airframe;
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Control;
 using UForce.FpvFlight.Interceptor;
 using UForce.FpvFlight.Rates;
@@ -24,6 +25,8 @@ namespace UForce.FpvFlight
 		[SerializeField] private FlightControllerProfile _profile;
 		[Tooltip("Optional. Flies with Interceptor Drones' flight model and this preset instead of the Betaflight physics.")]
 		[SerializeField] private InterceptorFlightProfile _interceptorFlight;
+		[Tooltip("Optional. Flies as a camera drone: speed modes, position and altitude hold, return to home.")]
+		[SerializeField] private PositionHoldProfile _positionHold;
 
 		[Header("Camera")]
 		[Tooltip("Uptilt per camera switch position, degrees above the body's forward axis. One value: fixed uptilt.")]
@@ -44,6 +47,7 @@ namespace UForce.FpvFlight
 		public RatesProfile Rates => _rates;
 		public FlightControllerProfile Profile => _profile;
 		public InterceptorFlightProfile InterceptorFlight => _interceptorFlight;
+		public PositionHoldProfile PositionHold => _positionHold;
 		public float[] CameraUptilts => _cameraUptilts;
 		public int CameraStartPosition => _cameraStartPosition;
 		public float CameraFieldOfView => _cameraFieldOfView;
@@ -56,6 +60,7 @@ namespace UForce.FpvFlight
 			if (controller)
 			{
 				controller.Configure(_airframe, _battery, _rates, _profile, _interceptorFlight);
+				controller.SetPositionHold(_positionHold);
 			}
 
 			FpvCameraTilt tilt = controller ? controller.GetComponentInChildren<FpvCameraTilt>(true) : null;
@@ -86,5 +91,7 @@ namespace UForce.FpvFlight
 		}
 
 		public void SetInterceptorFlight(InterceptorFlightProfile interceptorFlight) => _interceptorFlight = interceptorFlight;
+
+		public void SetPositionHold(PositionHoldProfile positionHold) => _positionHold = positionHold;
 	}
 }

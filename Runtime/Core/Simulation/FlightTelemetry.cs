@@ -1,3 +1,4 @@
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Rc;
 
 namespace UForce.FpvFlight
@@ -40,5 +41,14 @@ namespace UForce.FpvFlight
 		public float Airspeed { get; internal set; }
 		public float GroundSpeed { get; internal set; }
 		public float VerticalSpeed { get; internal set; }
+
+		// Assisted flight (PositionHoldProfile); Off and zeros for other drones. Mode is then the speed mode flown, or Attitude.
+		public AssistedFlightState AssistedState { get; internal set; }
+		public ReturnHomeReason ReturnHomeReason { get; internal set; }
+		public bool IsGnssAvailable { get; internal set; }
+		public int GnssSatellites { get; internal set; }
+		public bool HasHome { get; internal set; }
+		public float HomeDistance { get; internal set; }
+		public float HomeHeight { get; internal set; }
 	}
 }
