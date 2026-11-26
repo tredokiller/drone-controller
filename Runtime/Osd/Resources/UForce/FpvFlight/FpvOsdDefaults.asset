@@ -13,4 +13,5 @@ MonoBehaviour:
   m_Name: FpvOsdDefaults
   m_EditorClassIdentifier: UForce.FpvFlight.Osd::UForce.FpvFlight.Osd.FpvOsdDefaults
   _osdPrefab: {fileID: 8474454658014238770, guid: 6b3a15e3cc3e84c4ca9f36a3000652e4, type: 3}
+  _cameraDroneOsdPrefab: {fileID: 3285912728239398736, guid: f7014896f0bb33746acd522de4ffde30, type: 3}
   _previewBackground: {fileID: 2800000, guid: d82d58c7f61dfb144933cb84b72f4062, type: 3}

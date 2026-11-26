@@ -1,4 +1,6 @@
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Rc;
+using UForce.FpvFlight.Video;
 
 namespace UForce.FpvFlight.Osd
 {
@@ -35,5 +37,24 @@ namespace UForce.FpvFlight.Osd
 		// Project payload (warhead, bomb): shown when HasPayload is true.
 		public bool HasPayload;
 		public bool IsPayloadArmed;
+
+		// Camera drone (PositionHoldProfile); Off and zeros for an FPV drone.
+		public AssistedFlightState AssistedState;
+		public ReturnHomeReason ReturnHomeReason;
+		public bool IsGnssAvailable;
+		public int GnssSatellites;
+		public bool HasHome;
+		// Horizontal distance to and height above the home point, m.
+		public float HomeDistance;
+		public float HomeHeight;
+		// m/s.
+		public float HorizontalSpeed;
+		// Degrees above the horizon (FpvGimbal); 0 without a gimbal.
+		public float GimbalPitch;
+		// 1 without a zoom (FpvCameraZoom).
+		public float Zoom;
+		public FpvVideoCameraMode CameraMode;
+		// Seconds of flight left at the present drain; negative while unknown.
+		public float RemainingFlightTime;
 	}
 }

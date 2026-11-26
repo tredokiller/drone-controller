@@ -49,6 +49,32 @@ namespace UForce.FpvFlight.Tests
 			}
 		}
 
+		[Test]
+		public void WhenTheCameraDroneIsLoaded_ThenItFliesAssistedWithAGimbalAndItsOwnOsd()
+		{
+			var type = AssetDatabase.LoadAssetAtPath<FpvDroneType>($"{TYPES_PATH}/Mavic3T/Mavic3T_Type.asset");
+			Assert.IsNotNull(type);
+			Assert.IsNotNull(type.PositionHold, "position hold");
+			Assert.AreEqual(Rc.FailsafeProcedure.ReturnHome, type.Profile.Failsafe.Procedure);
+			Assert.IsNotNull(type.Prefab, "prefab");
+			Assert.AreSame(type.PositionHold, type.Prefab.GetComponent<FpvFlightController>().PositionHold);
+			Assert.IsNotNull(type.Prefab.GetComponentInChildren<FpvGimbal>(true), "gimbal");
+			Assert.IsNotNull(type.Prefab.GetComponentInChildren<FpvCameraZoom>(true), "zoom");
+			Assert.IsNull(type.Prefab.GetComponentInChildren<FpvCameraTilt>(true), "no FPV uptilt");
+
+			float mass = AirframeMath.TotalMass(type.Airframe, type.Battery, 0f);
+			Assert.That(mass, Is.EqualTo(0.92f).Within(0.01f));
+			Assert.That(AirframeMath.HoverFlightTimeMinutes(type.Airframe, type.Battery, mass, GRAVITY), Is.EqualTo(45f).Within(5f));
+		}
+
+		[TestCase(1f, 84f)]
+		[TestCase(2f, 48.46f)]
+		[TestCase(56f, 1.84f)]
+		public void WhenZoomed_ThenTheFieldOfViewNarrowsWithTheTangent(float zoom, float expected)
+		{
+			Assert.That(FpvCameraZoom.FieldOfViewAt(84f, zoom), Is.EqualTo(expected).Within(0.1f));
+		}
+
 		[TestCase(0.5f, -1f, false)]
 		[TestCase(5f, 0.9f, false)]
 		[TestCase(5f, 0.2f, true)]

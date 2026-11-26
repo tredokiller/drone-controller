@@ -10,6 +10,7 @@ namespace UForce.FpvFlight.Osd.Tests
 	public sealed class OsdLayoutTests
 	{
 		private const string PREFAB_PATH = "Packages/com.uforce.fpv-flight/Runtime/Osd/Prefabs/FpvOsd.prefab";
+		private const string CAMERA_DRONE_PREFAB_PATH = "Packages/com.uforce.fpv-flight/Runtime/Osd/Prefabs/CameraDroneOsd.prefab";
 		private const float TOLERANCE = 1e-3f;
 
 		private GameObject _instance;
@@ -61,11 +62,11 @@ namespace UForce.FpvFlight.Osd.Tests
 		}
 
 		[Test]
-		public void PrefabHasEveryCatalogElement()
+		public void PrefabHasEveryFpvCatalogElement()
 		{
 			foreach (FpvOsdElementInfo info in FpvOsdElementCatalog.Elements)
 			{
-				Assert.That(_view.HasElement(info.Id), Is.True, info.Id);
+				Assert.That(_view.HasElement(info.Id), Is.EqualTo(info.Group != FpvOsdElementGroup.CameraDrone), info.Id);
 			}
 		}
 
@@ -75,8 +76,43 @@ namespace UForce.FpvFlight.Osd.Tests
 			FpvOsdLayout layout = _view.DefaultLayout;
 			foreach (FpvOsdElementInfo info in FpvOsdElementCatalog.Elements)
 			{
+				if (info.Group == FpvOsdElementGroup.CameraDrone)
+				{
+					continue;
+				}
+
 				Assert.That(layout.TryGetElement(info.Id, out FpvOsdElementLayout element), Is.True, info.Id);
 				Assert.That(element.IsVisible, Is.EqualTo(info.Group == FpvOsdElementGroup.Main), info.Id);
+			}
+		}
+
+		[Test]
+		public void CameraDronePrefabShowsItsElementsWithItsOwnSettings()
+		{
+			var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CAMERA_DRONE_PREFAB_PATH);
+			Assert.That(prefab, Is.Not.Null, "the camera-drone OSD prefab is missing");
+			GameObject instance = UnityEngine.Object.Instantiate(prefab);
+			try
+			{
+				var view = instance.GetComponent<FpvOsdView>();
+				FpvOsdLayout layout = view.DefaultLayout;
+				foreach (FpvOsdElementInfo info in FpvOsdElementCatalog.Elements)
+				{
+					if (info.Group != FpvOsdElementGroup.CameraDrone)
+					{
+						continue;
+					}
+
+					Assert.That(layout.TryGetElement(info.Id, out FpvOsdElementLayout element), Is.True, info.Id);
+					Assert.That(element.IsVisible, Is.True, info.Id);
+				}
+
+				Assert.That(view.HasElement(FpvOsdElementCatalog.VTX_SIGNAL), Is.False);
+				Assert.That(new UnityEditor.SerializedObject(view).FindProperty("_settingsKey").stringValue, Is.EqualTo(PlayerPrefsFpvOsdSettingsStore.CAMERA_DRONE_KEY));
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(instance);
 			}
 		}
 

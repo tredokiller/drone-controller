@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TMPro;
+using UForce.FpvFlight.Assisted;
 using UForce.FpvFlight.Rc;
 using UForce.FpvFlight.Video;
 using UnityEngine;
@@ -25,6 +26,8 @@ namespace UForce.FpvFlight.Osd
 		[SerializeField] private GameObject _mainPanel;
 		[Tooltip("Load the pilot's settings from PlayerPrefsFpvOsdSettingsStore.Default and follow their changes. Off: start in the initial mode.")]
 		[SerializeField] private bool _useSavedSettings = true;
+		[Tooltip("PlayerPrefs key of the saved settings. Empty: the FPV OSD's (PlayerPrefsFpvOsdSettingsStore.DEFAULT_KEY).")]
+		[SerializeField] private string _settingsKey = string.Empty;
 		[SerializeField] private FpvOsdMode _initialMode = FpvOsdMode.Main;
 
 		[Header("Telemetry")]
@@ -52,6 +55,20 @@ namespace UForce.FpvFlight.Osd
 		[SerializeField] private TMP_Text _verticalSpeedText;
 		[SerializeField] private TMP_Text _pitchText;
 		[SerializeField] private TMP_Text _rollText;
+
+		[Header("Camera drone")]
+		[SerializeField] private TMP_Text _cameraLinksText;
+		[SerializeField] private TMP_Text _gnssText;
+		[SerializeField] private TMP_Text _cameraBatteryText;
+		[SerializeField] private TMP_Text _remainingTimeText;
+		[SerializeField] private TMP_Text _homeDistanceText;
+		[SerializeField] private TMP_Text _homeHeightText;
+		[SerializeField] private TMP_Text _horizontalSpeedText;
+		[SerializeField] private TMP_Text _cameraVerticalSpeedText;
+		[SerializeField] private TMP_Text _cameraHeadingText;
+		[SerializeField] private TMP_Text _gimbalPitchText;
+		[SerializeField] private TMP_Text _zoomText;
+		[SerializeField] private TMP_Text _cameraModeText;
 
 		[Header("Horizon")]
 		[SerializeField] private RectTransform _horizon;
@@ -111,7 +128,7 @@ namespace UForce.FpvFlight.Osd
 			Initialize();
 			if (_useSavedSettings)
 			{
-				SetSettingsStore(PlayerPrefsFpvOsdSettingsStore.Default);
+				SetSettingsStore(PlayerPrefsFpvOsdSettingsStore.ForKey(_settingsKey));
 			}
 			else
 			{
@@ -318,25 +335,47 @@ namespace UForce.FpvFlight.Osd
 
 			UpdateHorizon(data);
 
-			_batteryText.SetText("BAT {0:0.00}V", data.CellVoltage);
-			_batteryText.color = data.CellVoltage <= _lowCellVoltage ? _warningColor : _normalColor;
+			if (_batteryText != null)
+			{
+				_batteryText.SetText("BAT {0:0.00}V", data.CellVoltage);
+				_batteryText.color = data.CellVoltage <= _lowCellVoltage ? _warningColor : _normalColor;
+			}
 
 			int signalPercent = Mathf.RoundToInt(Mathf.Clamp01(data.VideoSignal) * 100f);
-			_vtxText.SetText("VTX {0:0}%", signalPercent);
-			_vtxText.color = signalPercent <= _lowSignalPercent ? _warningColor : _normalColor;
+			if (_vtxText != null)
+			{
+				_vtxText.SetText("VTX {0:0}%", signalPercent);
+				_vtxText.color = signalPercent <= _lowSignalPercent ? _warningColor : _normalColor;
+			}
 
-			_altitudeText.SetText("ALT {0:0}M", data.Altitude);
+			if (_altitudeText != null)
+			{
+				_altitudeText.SetText("ALT {0:0}M", data.Altitude);
+			}
+
 			if (IsShown(_speedText))
 			{
 				_speedText.SetText("SPD {0:0}KM/H", data.SpeedKmh);
 			}
 
 			float heading = Mathf.Repeat(data.Heading, 360f);
-			_headingText.SetText("{0:000}", heading);
-			_compassTapeAnimator.SetHeading(heading);
+			if (_headingText != null)
+			{
+				_headingText.SetText("{0:000}", heading);
+			}
 
-			_armText.text = data.IsArmed ? "ARMED" : "DISARMED";
-			_armText.color = data.IsArmed ? _normalColor : _alertColor;
+			if (_compassTapeAnimator != null)
+			{
+				_compassTapeAnimator.SetHeading(heading);
+			}
+
+			if (_armText != null)
+			{
+				_armText.text = data.IsArmed ? "ARMED" : "DISARMED";
+				_armText.color = data.IsArmed ? _normalColor : _alertColor;
+			}
+
+			UpdateCameraDrone(data, heading);
 
 			if (_payloadText != null)
 			{
@@ -425,6 +464,130 @@ namespace UForce.FpvFlight.Osd
 			}
 		}
 
+		private void UpdateCameraDrone(in FpvOsdData data, float heading)
+		{
+			if (IsShown(_cameraLinksText))
+			{
+				_cameraLinksText.SetText("RC {0:0}%  HD {1:0}%", Mathf.Clamp01(data.LinkQuality) * 100f, Mathf.Clamp01(data.VideoSignal) * 100f);
+				_cameraLinksText.color = data.LinkQuality < LOW_LINK_QUALITY || data.VideoSignal < LOW_LINK_QUALITY ? _warningColor : _normalColor;
+			}
+
+			if (IsShown(_gnssText))
+			{
+				if (data.IsGnssAvailable)
+				{
+					_gnssText.SetText("GNSS {0:0}", data.GnssSatellites);
+				}
+				else
+				{
+					_gnssText.SetText("NO GNSS");
+				}
+
+				_gnssText.color = data.IsGnssAvailable ? _normalColor : _alertColor;
+			}
+
+			if (IsShown(_cameraBatteryText))
+			{
+				_cameraBatteryText.SetText("{0:0}%", Mathf.Clamp01(data.BatteryCharge) * 100f);
+				_cameraBatteryText.color = data.BatteryCharge <= LOW_CHARGE ? _warningColor : _normalColor;
+			}
+
+			if (IsShown(_remainingTimeText))
+			{
+				if (data.RemainingFlightTime >= 0f)
+				{
+					int seconds = Mathf.FloorToInt(data.RemainingFlightTime);
+					_remainingTimeText.SetText("{0:00}:{1:00}", seconds / 60, seconds % 60);
+				}
+				else
+				{
+					_remainingTimeText.SetText("--:--");
+				}
+			}
+
+			if (IsShown(_homeDistanceText))
+			{
+				if (data.HasHome)
+				{
+					_homeDistanceText.SetText("D {0:0}M", data.HomeDistance);
+				}
+				else
+				{
+					_homeDistanceText.SetText("D --");
+				}
+			}
+
+			if (IsShown(_homeHeightText))
+			{
+				_homeHeightText.SetText("H {0:0.0}M", data.HasHome ? data.HomeHeight : data.Altitude);
+			}
+
+			if (IsShown(_horizontalSpeedText))
+			{
+				_horizontalSpeedText.SetText("H.S {0:0.0}M/S", data.HorizontalSpeed);
+			}
+
+			if (IsShown(_cameraVerticalSpeedText))
+			{
+				_cameraVerticalSpeedText.SetText("V.S {0:0.0}M/S", data.VerticalSpeed);
+			}
+
+			if (IsShown(_cameraHeadingText))
+			{
+				_cameraHeadingText.SetText("HDG {0:000}", heading);
+			}
+
+			if (IsShown(_gimbalPitchText))
+			{
+				_gimbalPitchText.SetText("CAM {0:0}", data.GimbalPitch);
+			}
+
+			if (IsShown(_zoomText))
+			{
+				_zoomText.SetText(data.Zoom >= 10f ? "{0:0}X" : "{0:0.0}X", Mathf.Max(1f, data.Zoom));
+			}
+
+			if (IsShown(_cameraModeText))
+			{
+				_cameraModeText.text = data.CameraMode switch
+				{
+					FpvVideoCameraMode.ThermalWhiteHot => "IR WHITE",
+					FpvVideoCameraMode.ThermalColor => "IR COLOR",
+					FpvVideoCameraMode.Night => "NIGHT",
+					_ => data.Zoom > 1.01f ? "ZOOM" : "WIDE"
+				};
+			}
+		}
+
+		// DJI-style prompts: the link first, then the automatic flight, then GNSS and the battery.
+		private string GetCameraDroneWarning(in FpvOsdData data)
+		{
+			if (data.FailsafeStage != FailsafeStage.None)
+			{
+				return data.AssistedState == AssistedFlightState.ReturningHome ? "SIGNAL LOST · RTH" : "SIGNAL LOST";
+			}
+
+			switch (data.AssistedState)
+			{
+				case AssistedFlightState.ReturningHome:
+					return data.ReturnHomeReason == ReturnHomeReason.LowBattery ? "LOW BATTERY · RTH" : "RTH";
+				case AssistedFlightState.Landing:
+					return data.BatteryCharge <= LOW_CHARGE ? "CRITICAL BATTERY · LANDING" : "LANDING";
+			}
+
+			if (!data.IsGnssAvailable)
+			{
+				return "NO GNSS · ATTI";
+			}
+
+			if (!data.IsArmed && (data.ArmingBlockReason & ArmingBlockReason.RxLoss) != 0)
+			{
+				return "SIGNAL LOST";
+			}
+
+			return data.BatteryCharge <= LOW_CHARGE ? "LOW BATTERY" : null;
+		}
+
 		private void UpdateWarning(in FpvOsdData data)
 		{
 			if (_warningText == null || _isEditPreview)
@@ -432,13 +595,15 @@ namespace UForce.FpvFlight.Osd
 				return;
 			}
 
-			string warning = data.FailsafeStage switch
-			{
-				FailsafeStage.StageTwo => "FAILSAFE",
-				FailsafeStage.Procedure => "FAILSAFE",
-				FailsafeStage.StageOne => "RXLOSS",
-				_ => !data.IsArmed && (data.ArmingBlockReason & ArmingBlockReason.RxLoss) != 0 ? "RXLOSS" : null
-			};
+			string warning = data.AssistedState != AssistedFlightState.Off
+				? GetCameraDroneWarning(data)
+				: data.FailsafeStage switch
+				{
+					FailsafeStage.StageTwo => "FAILSAFE",
+					FailsafeStage.Procedure => "FAILSAFE",
+					FailsafeStage.StageOne => "RXLOSS",
+					_ => !data.IsArmed && (data.ArmingBlockReason & ArmingBlockReason.RxLoss) != 0 ? "RXLOSS" : null
+				};
 
 			_warningText.enabled = warning != null;
 			if (warning != null)
@@ -523,7 +688,7 @@ namespace UForce.FpvFlight.Osd
 			}
 
 			FpvOsdElementLayout fallback = GetDefaultElement(r_elements.IndexOf(element));
-			fallback.IsVisible &= element.Info.Group == FpvOsdElementGroup.Main;
+			fallback.IsVisible &= element.Info.Group != FpvOsdElementGroup.Extra;
 			return fallback;
 		}
 

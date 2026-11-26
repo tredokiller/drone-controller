@@ -11,6 +11,8 @@
   - motors stop after a touchdown.
 
   New API: `FlightMode.PositionCine` / `PositionNormal` / `PositionSport` / `Attitude`, `FailsafeSettings.Procedure` (Drop, Hover, Land, ReturnHome) with `FailsafeStage.Procedure`, `IGnssModel`, `RcCommand.ReturnHome`, `FpvFlightController.SetPositionHold` / `SetGnssModel` / `SetHomePoint`, `FlightBodyState.HeightAboveGround`, and assisted fields in `FlightTelemetry`. Drones without the profile fly exactly as before.
+- Camera-drone camera and OSD: `FpvGimbal` (stabilised pitch from an input rate), `FpvCameraZoom` (zoom steps from a wide view), the DJI-style `CameraDroneOsd` prefab on `FpvOsdView` with the catalog's camera-drone group and its own settings (`PlayerPrefsFpvOsdSettingsStore.CameraDrone`, `ForKey`), new `FpvOsdData` fields, and the `FpvVideo_CameraDrone` profile.
+- Mavic 3T drone type (`Mavic3T_Type`, prefab `CameraDroneMavic3T`) with a stand-in model, built by `FpvCameraDroneBuilder`.
 
 - FPV video (`Video`) and the Interceptor Drones OSD (`Osd`), ported from Interceptor Drones. `FpvVideoNoSignal` draws the no-signal static into a video output.
 - OSD independent of the signal: with `FpvVideoCamera.IsOsdAffectedBySignal` off (`SetOsdAffectedBySignal`), the OSD stays clean over the interference and the static instead of fading with the picture, and gets a dark edge that grows with the interference, so white text stays readable over bright static. `FpvVideoNoSignal.Render` takes an OSD texture to draw over the static, and `FpvOsdCamera.Texture` gives the last OSD picture.
