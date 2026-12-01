@@ -161,7 +161,9 @@ namespace UForce.FpvFlight
 		public void RestoreHandover(in FlightHandoverState state)
 		{
 			ResetState();
-			r_link.RestoreFrame(state.LastCommand);
+			// The old pilot's frame carries an arm switch that is on, which would end the handover hold at once, before the new
+			// pilot's frames come through the link; the hold must end on the new pilot's own switch.
+			r_link.RestoreFrame(state.LastCommand.WithArmSwitch(false));
 			r_battery.Restore(_battery, state.StateOfCharge, state.UsedMah);
 			// The OSD reads the telemetry before the first step, so it shows the handed-over state at once rather than a reset.
 			_telemetry.BatteryStateOfCharge = r_battery.StateOfCharge;
