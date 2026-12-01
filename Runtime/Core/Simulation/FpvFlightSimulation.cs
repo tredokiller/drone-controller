@@ -150,6 +150,29 @@ namespace UForce.FpvFlight
 			_telemetry = default;
 		}
 
+		// The body's velocities are the Rigidbody's: FpvFlightController adds them.
+		public FlightHandoverState CaptureHandover()
+		{
+			return new FlightHandoverState(r_arming.IsArmed, r_motor.Output, r_battery.StateOfCharge, r_battery.UsedMah, r_link.Current, r_assisted.IsAirborne,
+				r_assisted.GroundAltitude, r_assisted.HasHome, r_assisted.HomePoint, Vector3.zero, Vector3.zero);
+		}
+
+		// Flies on from a captured state as ResetState would start a flight. The battery keeps the captured charge.
+		public void RestoreHandover(in FlightHandoverState state)
+		{
+			ResetState();
+			r_link.RestoreFrame(state.LastCommand);
+			r_battery.Restore(_battery, state.StateOfCharge, state.UsedMah);
+			if (!state.IsArmed)
+			{
+				return;
+			}
+
+			r_arming.RestoreArmed();
+			r_motor.Restore(state.MotorOutput);
+			r_assisted.ResumeFlight(state.IsAirborne, state.GroundAltitude, state.HasHome, state.HomePoint);
+		}
+
 		public FlightStepResult Step(in RcCommand command, in FlightBodyState body, in WindSample wind, float gravity, float deltaTime)
 		{
 			if (deltaTime <= 0f)

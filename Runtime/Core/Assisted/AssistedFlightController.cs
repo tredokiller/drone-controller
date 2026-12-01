@@ -72,6 +72,8 @@ namespace UForce.FpvFlight.Assisted
 		public float HomeDistance { get; private set; }
 		// Height above the home point, m; 0 without one.
 		public float HomeHeight { get; private set; }
+		public float GroundAltitude => _groundAltitude;
+		public bool IsAirborne => _wasArmed && State != AssistedFlightState.Landed;
 
 		// The project's home point (a launch station) instead of the arming position.
 		public void SetHomePoint(Vector3 point)
@@ -99,6 +101,21 @@ namespace UForce.FpvFlight.Assisted
 			State = AssistedFlightState.Landed;
 			ReturnReason = ReturnHomeReason.None;
 			ResetLoops();
+		}
+
+		// Goes on with an armed flight that began in another flight core: the pilot flies, an automatic return or landing is not
+		// carried over, and hold and altitude are captured afresh. A home point set by the project stays.
+		public void ResumeFlight(bool isAirborne, float groundAltitude, bool hasHome, Vector3 homePoint)
+		{
+			Reset();
+			_wasArmed = true;
+			_groundAltitude = groundAltitude;
+			State = isAirborne ? AssistedFlightState.Flying : AssistedFlightState.Landed;
+			if (!_isHomeExplicit)
+			{
+				HasHome = hasHome;
+				HomePoint = homePoint;
+			}
 		}
 
 		public AssistedFlightOutput Compute(PositionHoldProfile profile, in RcCommand command, bool isArmed, FailsafeStage failsafeStage,

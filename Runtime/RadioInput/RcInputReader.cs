@@ -97,6 +97,20 @@ namespace UForce.FpvFlight.RadioInput
 			ForgetSwitchPositions();
 		}
 
+		// A drone handed over in the air (FpvFlightController.RestoreHandover): keyboard and gamepad hold the arm switch on and
+		// start from the old pilot's flight mode and throttle, so the drone neither drops nor waits for a new arm request. A radio
+		// keeps its own switches and sticks.
+		public void ContinueArmedFlight(in RcCommand command)
+		{
+			_isArmRequested = command.ArmSwitch;
+			_isArmLatched = command.ArmSwitch;
+			_debugMode = command.Mode;
+			_virtualRoll = 0f;
+			_virtualPitch = 0f;
+			_virtualYaw = 0f;
+			_virtualThrottle = command.Throttle * 2f - 1f;
+		}
+
 		// While suspended (for example during calibration) the reader outputs a disarmed, centred command.
 		public void SetSuspended(bool isSuspended)
 		{

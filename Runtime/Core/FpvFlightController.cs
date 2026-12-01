@@ -53,6 +53,9 @@ namespace UForce.FpvFlight
 		private FailsafeStage _previousFailsafeStage;
 		private bool _isRecovering;
 		private float _recoverTime;
+		private bool _hasPendingHandoverBody;
+		private Vector3 _handoverVelocity;
+		private Vector3 _handoverAngularVelocity;
 		private readonly RaycastHit[] r_recoverHits = new RaycastHit[8];
 		private readonly Collider[] r_groundHits = new Collider[8];
 
@@ -153,6 +156,7 @@ namespace UForce.FpvFlight
 				return;
 			}
 
+			ApplyPendingHandoverBody();
 			_time += deltaTime;
 			bool isGrounded = _interceptorFlight && IsGrounded(_interceptorFlight.GroundHeight);
 			float heightAboveGround = _positionHold && !_interceptorFlight ? SenseGround(_positionHold.GroundSensingRange) : float.PositiveInfinity;
@@ -325,6 +329,52 @@ namespace UForce.FpvFlight
 			_simulation?.ResetState();
 			_wasArmed = false;
 			_previousFailsafeStage = FailsafeStage.None;
+			_hasPendingHandoverBody = false;
+		}
+
+		// What another flight core needs to fly on with this drone in the air (RestoreHandover there).
+		public FlightHandoverState CaptureHandover()
+		{
+			Initialize();
+			if (_simulation == null)
+			{
+				return default;
+			}
+
+			FlightHandoverState state = _simulation.CaptureHandover();
+			return _rigidbody.isKinematic ? state : state.WithBody(_rigidbody.linearVelocity, _rigidbody.angularVelocity);
+		}
+
+		// Flies on with a drone captured in another flight core, in place of ResetState: armed as it was, without OnArmed, since
+		// the drone was not armed here but handed over. A kinematic body gets its velocities on the first Tick that moves it.
+		public void RestoreHandover(in FlightHandoverState state)
+		{
+			Initialize();
+			if (_simulation == null)
+			{
+				return;
+			}
+
+			_isRecovering = false;
+			_simulation.RestoreHandover(state);
+			_wasArmed = state.IsArmed;
+			_previousFailsafeStage = FailsafeStage.None;
+			_handoverVelocity = state.Velocity;
+			_handoverAngularVelocity = state.AngularVelocity;
+			_hasPendingHandoverBody = true;
+			ApplyPendingHandoverBody();
+		}
+
+		private void ApplyPendingHandoverBody()
+		{
+			if (!_hasPendingHandoverBody || _rigidbody.isKinematic)
+			{
+				return;
+			}
+
+			_rigidbody.linearVelocity = _handoverVelocity;
+			_rigidbody.angularVelocity = _handoverAngularVelocity;
+			_hasPendingHandoverBody = false;
 		}
 
 		// Puts the drone back on the surface below the given pose, level, keeping the yaw, as Interceptor Drones' respawn does.

@@ -46,6 +46,16 @@ namespace UForce.FpvFlight.Rc
 			State = RcLinkState.Ideal;
 		}
 
+		// Starts with a fresh frame, as if it had just arrived, so a drone handed over in the air is not taken for one that lost
+		// its link before the first frame of the new pilot gets through the link latency.
+		public void RestoreFrame(in RcCommand command)
+		{
+			Reset();
+			Current = command;
+			HasFrame = true;
+			TimeSinceLastFrame = 0f;
+		}
+
 		// latencySlewRate limits how fast latency may grow (seconds per second), so a step in the
 		// reported latency stretches frame spacing instead of opening a gap that looks like rx loss.
 		public void Tick(in RcCommand command, in RcLinkState state, float deltaTime, float latencySlewRate)
