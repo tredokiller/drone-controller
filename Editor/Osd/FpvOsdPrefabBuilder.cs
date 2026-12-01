@@ -13,6 +13,7 @@ namespace UForce.FpvFlight.Osd.Editor
 	public static class FpvOsdPrefabBuilder
 	{
 		public const string PREFAB_PATH = "Packages/com.uforce.fpv-flight/Runtime/Osd/Prefabs/FpvOsd.prefab";
+		public const string CAMERA_DRONE_PREFAB_PATH = "Packages/com.uforce.fpv-flight/Runtime/Osd/Prefabs/CameraDroneOsd.prefab";
 		public const string DEFAULTS_PATH = "Packages/com.uforce.fpv-flight/Runtime/Osd/Resources/UForce/FpvFlight/FpvOsdDefaults.asset";
 		public const string PREVIEW_BACKGROUND_PATH = "Packages/com.uforce.fpv-flight/Runtime/Osd/Preview/FpvOsdPreviewBackground.jpg";
 
@@ -51,6 +52,108 @@ namespace UForce.FpvFlight.Osd.Editor
 			}
 
 			SaveDefaults();
+		}
+
+		// The camera-drone OSD in DJI style: links, GNSS, battery and time left on top, D / H and H.S / V.S at the bottom,
+		// zoom and camera on the left, gimbal pitch on the right, a centre cross and the prompts. Own settings key.
+		[MenuItem("Tools/UForce/FPV Flight/Build Camera Drone OSD Prefab")]
+		public static void BuildCameraDrone()
+		{
+			s_mono = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(MONO_FONT_PATH);
+			s_sans = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(SANS_FONT_PATH);
+			if (s_mono == null || s_sans == null)
+			{
+				Debug.LogError($"[{nameof(FpvOsdPrefabBuilder)}] UAV-OSD fonts are missing.");
+				return;
+			}
+
+			var root = new GameObject("CameraDroneOsd", typeof(RectTransform));
+			try
+			{
+				BuildCameraDroneCanvas(root);
+				System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(CAMERA_DRONE_PREFAB_PATH));
+				PrefabUtility.SaveAsPrefabAsset(root, CAMERA_DRONE_PREFAB_PATH);
+				Debug.Log($"[{nameof(FpvOsdPrefabBuilder)}] Saved {CAMERA_DRONE_PREFAB_PATH}.");
+			}
+			finally
+			{
+				Object.DestroyImmediate(root);
+			}
+
+			var defaults = AssetDatabase.LoadAssetAtPath<FpvOsdDefaults>(DEFAULTS_PATH);
+			if (defaults != null)
+			{
+				defaults.SetCameraDroneOsdPrefab(AssetDatabase.LoadAssetAtPath<Canvas>(CAMERA_DRONE_PREFAB_PATH));
+				EditorUtility.SetDirty(defaults);
+				AssetDatabase.SaveAssets();
+			}
+		}
+
+		private static void BuildCameraDroneCanvas(GameObject root)
+		{
+			var canvas = root.AddComponent<Canvas>();
+			canvas.renderMode = RenderMode.ScreenSpaceCamera;
+			canvas.planeDistance = 0.16f;
+			canvas.sortingOrder = 1;
+			canvas.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.Normal | AdditionalCanvasShaderChannels.Tangent;
+
+			var scaler = root.AddComponent<CanvasScaler>();
+			scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+			scaler.referenceResolution = new Vector2(2000f, 2000f);
+			scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+			scaler.matchWidthOrHeight = 0.5f;
+
+			root.AddComponent<FpvHudTextAtlasGuard>();
+			root.AddComponent<CanvasGroup>();
+			var view = root.AddComponent<FpvOsdView>();
+
+			RectTransform panel = Node("MainOsdPanel", root.transform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+			panel.gameObject.AddComponent<CanvasRenderer>();
+
+			var leftMiddle = new Anchors(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f));
+			var rightMiddle = new Anchors(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f));
+			var topCentre = new Anchors(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
+
+			TMP_Text mode = Text("FlightMode", panel, TopLeft, new Vector2(72f, -55f), "N", s_mono, 44f, TextAlignmentOptions.TopLeft, Color.white, s_strongShadow);
+			TMP_Text links = Text("CameraLinks", panel, TopLeft, new Vector2(72f, -110f), "RC 100%  HD 100%", s_mono, 36f, TextAlignmentOptions.TopLeft, Color.white, s_strongShadow);
+			TMP_Text gnss = Text("Gnss", panel, TopLeft, new Vector2(72f, -160f), "GNSS 20", s_mono, 36f, TextAlignmentOptions.TopLeft, Color.white, s_strongShadow);
+			TMP_Text battery = Text("CameraBattery", panel, TopRight, new Vector2(-72f, -55f), "100%", s_mono, 44f, TextAlignmentOptions.TopRight, Color.white, s_strongShadow);
+			TMP_Text remaining = Text("RemainingTime", panel, TopRight, new Vector2(-72f, -110f), "--:--", s_mono, 36f, TextAlignmentOptions.TopRight, Color.white, s_strongShadow);
+			TMP_Text heading = Text("CameraHeading", panel, topCentre, new Vector2(0f, -55f), "HDG 000", s_mono, 40f, TextAlignmentOptions.Top, Color.white, s_strongShadow);
+			TMP_Text zoom = Text("Zoom", panel, leftMiddle, new Vector2(72f, 30f), "1.0X", s_mono, 40f, TextAlignmentOptions.Left, Color.white, s_strongShadow);
+			TMP_Text cameraMode = Text("CameraMode", panel, leftMiddle, new Vector2(72f, -30f), "WIDE", s_mono, 36f, TextAlignmentOptions.Left, Color.white, s_strongShadow);
+			TMP_Text gimbal = Text("GimbalPitch", panel, rightMiddle, new Vector2(-72f, 0f), "CAM 0", s_mono, 40f, TextAlignmentOptions.Right, Color.white, s_strongShadow);
+			TMP_Text distance = Text("HomeDistance", panel, BottomLeft, new Vector2(72f, 110f), "D 0M", s_mono, 40f, TextAlignmentOptions.BottomLeft, Color.white, s_strongShadow);
+			TMP_Text height = Text("HomeHeight", panel, BottomLeft, new Vector2(72f, 55f), "H 0.0M", s_mono, 40f, TextAlignmentOptions.BottomLeft, Color.white, s_strongShadow);
+			TMP_Text horizontalSpeed = Text("HorizontalSpeed", panel, BottomRight, new Vector2(-72f, 110f), "H.S 0.0M/S", s_mono, 40f, TextAlignmentOptions.BottomRight, Color.white, s_strongShadow);
+			TMP_Text verticalSpeed = Text("CameraVerticalSpeed", panel, BottomRight, new Vector2(-72f, 55f), "V.S 0.0M/S", s_mono, 40f, TextAlignmentOptions.BottomRight, Color.white, s_strongShadow);
+
+			TMP_Text warning = Text("Warning", panel, Centre, new Vector2(0f, -260f), "RTH", s_mono, 40f, TextAlignmentOptions.Center, Color.red, s_strongShadow);
+			((RectTransform)warning.transform).sizeDelta = new Vector2(1000f, 80f);
+			warning.enabled = false;
+
+			RectTransform reticle = Node("Reticle", panel, Centre.Min, Centre.Max, Centre.Pivot, Vector2.zero, new Vector2(120f, 120f));
+			WhiteImage("Horizontal", reticle, Centre.Min, Centre.Max, Centre.Pivot, Vector2.zero, new Vector2(60f, 3f), false, s_strongShadow);
+			WhiteImage("Vertical", reticle, Centre.Min, Centre.Max, Centre.Pivot, Vector2.zero, new Vector2(3f, 60f), false, s_strongShadow);
+
+			var serialized = new SerializedObject(view);
+			serialized.FindProperty("_mainPanel").objectReferenceValue = panel.gameObject;
+			serialized.FindProperty("_settingsKey").stringValue = PlayerPrefsFpvOsdSettingsStore.CAMERA_DRONE_KEY;
+			serialized.FindProperty("_modeText").objectReferenceValue = mode;
+			serialized.FindProperty("_warningText").objectReferenceValue = warning;
+			serialized.FindProperty("_cameraLinksText").objectReferenceValue = links;
+			serialized.FindProperty("_gnssText").objectReferenceValue = gnss;
+			serialized.FindProperty("_cameraBatteryText").objectReferenceValue = battery;
+			serialized.FindProperty("_remainingTimeText").objectReferenceValue = remaining;
+			serialized.FindProperty("_cameraHeadingText").objectReferenceValue = heading;
+			serialized.FindProperty("_zoomText").objectReferenceValue = zoom;
+			serialized.FindProperty("_cameraModeText").objectReferenceValue = cameraMode;
+			serialized.FindProperty("_gimbalPitchText").objectReferenceValue = gimbal;
+			serialized.FindProperty("_homeDistanceText").objectReferenceValue = distance;
+			serialized.FindProperty("_homeHeightText").objectReferenceValue = height;
+			serialized.FindProperty("_horizontalSpeedText").objectReferenceValue = horizontalSpeed;
+			serialized.FindProperty("_cameraVerticalSpeedText").objectReferenceValue = verticalSpeed;
+			serialized.ApplyModifiedPropertiesWithoutUndo();
 		}
 
 		// Resources/UForce/FpvFlight/FpvOsdDefaults: the prefab and the preview picture for FpvOsdPreview.

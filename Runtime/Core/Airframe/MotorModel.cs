@@ -14,6 +14,12 @@ namespace UForce.FpvFlight.Airframe
 			Command = 0f;
 		}
 
+		public void Restore(float output)
+		{
+			Output = Mathf.Clamp01(output);
+			Command = Output;
+		}
+
 		public void Update(float command, float deltaTime, float timeConstant)
 		{
 			Command = Mathf.Clamp01(command);

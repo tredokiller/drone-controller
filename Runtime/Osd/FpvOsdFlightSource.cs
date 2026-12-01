@@ -1,4 +1,5 @@
 using UForce.FpvFlight.Video;
+using UForce.FpvFlight.Visuals;
 using UnityEngine;
 
 namespace UForce.FpvFlight.Osd
@@ -8,6 +9,8 @@ namespace UForce.FpvFlight.Osd
 	public sealed class FpvOsdFlightSource : MonoBehaviour, IFpvOsdDataSource
 	{
 		private const float MAX_GROUND_DISTANCE = 2000f;
+		private const float DRAIN_SMOOTHING_TIME = 30f;
+		private const float MIN_DRAIN_PER_SECOND = 1e-6f;
 
 		[Tooltip("Empty: the FpvFlightController in the parents.")]
 		[SerializeField] private FpvFlightController _flight;
@@ -18,9 +21,13 @@ namespace UForce.FpvFlight.Osd
 
 		private Transform _body;
 		private FpvBodyVelocityTracker _velocityTracker;
+		private FpvGimbal _gimbal;
+		private FpvCameraZoom _zoom;
 		private float _flightTime;
 		private bool _hasPayload;
 		private bool _isPayloadArmed;
+		private float _previousCharge = -1f;
+		private float _drainPerSecond;
 
 		private void Awake()
 		{
@@ -36,6 +43,8 @@ namespace UForce.FpvFlight.Osd
 
 			_body = _flight != null ? _flight.transform : transform;
 			_velocityTracker = new FpvBodyVelocityTracker(_body);
+			_gimbal = _body.GetComponentInChildren<FpvGimbal>(true);
+			_zoom = _body.GetComponentInChildren<FpvCameraZoom>(true);
 		}
 
 		private void Update()
@@ -45,6 +54,26 @@ namespace UForce.FpvFlight.Osd
 			{
 				_flightTime += Time.deltaTime;
 			}
+
+			UpdateDrain(Time.deltaTime);
+		}
+
+		// Charge used per second while armed, smoothed over about half a minute, for the remaining flight time.
+		private void UpdateDrain(float deltaTime)
+		{
+			if (_flight == null || !_flight.IsInitialized || deltaTime <= 0f)
+			{
+				return;
+			}
+
+			float charge = _flight.Telemetry.BatteryStateOfCharge;
+			if (_flight.IsArmed && _previousCharge >= 0f)
+			{
+				float drain = Mathf.Max(0f, _previousCharge - charge) / deltaTime;
+				_drainPerSecond += (drain - _drainPerSecond) * (1f - Mathf.Exp(-deltaTime / DRAIN_SMOOTHING_TIME));
+			}
+
+			_previousCharge = charge;
 		}
 
 		public void SetPayload(bool hasPayload, bool isArmed)
@@ -91,6 +120,19 @@ namespace UForce.FpvFlight.Osd
 			data.Roll = Mathf.Atan2(-_body.right.y, _body.up.y) * Mathf.Rad2Deg;
 			data.HasPayload = _hasPayload;
 			data.IsPayloadArmed = _isPayloadArmed;
+
+			data.AssistedState = telemetry.AssistedState;
+			data.ReturnHomeReason = telemetry.ReturnHomeReason;
+			data.IsGnssAvailable = telemetry.IsGnssAvailable;
+			data.GnssSatellites = telemetry.GnssSatellites;
+			data.HasHome = telemetry.HasHome;
+			data.HomeDistance = telemetry.HomeDistance;
+			data.HomeHeight = telemetry.HomeHeight;
+			data.HorizontalSpeed = new Vector2(velocity.x, velocity.z).magnitude;
+			data.GimbalPitch = _gimbal != null ? _gimbal.Pitch : 0f;
+			data.Zoom = _zoom != null ? _zoom.Zoom : 1f;
+			data.CameraMode = _video != null ? _video.Mode : FpvVideoCameraMode.Day;
+			data.RemainingFlightTime = _drainPerSecond > MIN_DRAIN_PER_SECOND ? telemetry.BatteryStateOfCharge / _drainPerSecond : -1f;
 			return true;
 		}
 

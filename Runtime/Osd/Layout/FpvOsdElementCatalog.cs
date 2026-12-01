@@ -7,7 +7,9 @@ namespace UForce.FpvFlight.Osd
 		// The interceptor OSD, shown by default.
 		Main = 0,
 		// Betaflight-style telemetry, hidden until the pilot turns it on.
-		Extra = 1
+		Extra = 1,
+		// The camera-drone OSD (DJI style), shown by default where the OSD prefab has it.
+		CameraDrone = 2
 	}
 
 	public readonly struct FpvOsdElementInfo
@@ -29,11 +31,12 @@ namespace UForce.FpvFlight.Osd
 		public bool IsMovable { get; }
 	}
 
-	// The OSD elements a pilot can show, hide and move, in editor order.
+	// The OSD elements a pilot can show, hide and move, in editor order. An OSD prefab has the ones it needs.
 	public static class FpvOsdElementCatalog
 	{
 		public const string MAIN_GROUP_LABEL = "ГОЛОВНЕ";
 		public const string EXTRA_GROUP_LABEL = "ДОДАТКОВО";
+		public const string CAMERA_DRONE_GROUP_LABEL = "КАМЕРА";
 
 		public const string VTX_SIGNAL = "VtxSignal";
 		public const string ARM_STATUS = "ArmStatus";
@@ -56,6 +59,18 @@ namespace UForce.FpvFlight.Osd
 		public const string VERTICAL_SPEED = "VerticalSpeed";
 		public const string PITCH_ANGLE = "PitchAngle";
 		public const string ROLL_ANGLE = "RollAngle";
+		public const string CAMERA_LINKS = "CameraLinks";
+		public const string GNSS = "Gnss";
+		public const string CAMERA_BATTERY = "CameraBattery";
+		public const string REMAINING_TIME = "RemainingTime";
+		public const string HOME_DISTANCE = "HomeDistance";
+		public const string HOME_HEIGHT = "HomeHeight";
+		public const string HORIZONTAL_SPEED = "HorizontalSpeed";
+		public const string CAMERA_VERTICAL_SPEED = "CameraVerticalSpeed";
+		public const string CAMERA_HEADING = "CameraHeading";
+		public const string GIMBAL_PITCH = "GimbalPitch";
+		public const string ZOOM = "Zoom";
+		public const string CAMERA_MODE = "CameraMode";
 
 		private static readonly FpvOsdElementInfo[] s_elements =
 		{
@@ -79,7 +94,19 @@ namespace UForce.FpvFlight.Osd
 			new(LINK_QUALITY, FpvOsdElementGroup.Extra, "Якість зв'язку (LQ)", true),
 			new(VERTICAL_SPEED, FpvOsdElementGroup.Extra, "Вертикальна швидкість (VS)", true),
 			new(PITCH_ANGLE, FpvOsdElementGroup.Extra, "Тангаж (PIT)", true),
-			new(ROLL_ANGLE, FpvOsdElementGroup.Extra, "Крен (ROL)", true)
+			new(ROLL_ANGLE, FpvOsdElementGroup.Extra, "Крен (ROL)", true),
+			new(CAMERA_LINKS, FpvOsdElementGroup.CameraDrone, "Сигнал пульта і відео", true),
+			new(GNSS, FpvOsdElementGroup.CameraDrone, "Супутники GNSS", true),
+			new(CAMERA_BATTERY, FpvOsdElementGroup.CameraDrone, "Заряд батареї", true),
+			new(REMAINING_TIME, FpvOsdElementGroup.CameraDrone, "Залишок польоту", true),
+			new(HOME_DISTANCE, FpvOsdElementGroup.CameraDrone, "Відстань до точки зльоту (D)", true),
+			new(HOME_HEIGHT, FpvOsdElementGroup.CameraDrone, "Висота над точкою зльоту (H)", true),
+			new(HORIZONTAL_SPEED, FpvOsdElementGroup.CameraDrone, "Горизонтальна швидкість (H.S)", true),
+			new(CAMERA_VERTICAL_SPEED, FpvOsdElementGroup.CameraDrone, "Вертикальна швидкість (V.S)", true),
+			new(CAMERA_HEADING, FpvOsdElementGroup.CameraDrone, "Курс", true),
+			new(GIMBAL_PITCH, FpvOsdElementGroup.CameraDrone, "Нахил камери", true),
+			new(ZOOM, FpvOsdElementGroup.CameraDrone, "Зум", true),
+			new(CAMERA_MODE, FpvOsdElementGroup.CameraDrone, "Камера (WIDE / ZOOM / IR)", true)
 		};
 
 		public static IReadOnlyList<FpvOsdElementInfo> Elements => s_elements;
@@ -99,6 +126,11 @@ namespace UForce.FpvFlight.Osd
 			return false;
 		}
 
-		public static string GetGroupLabel(FpvOsdElementGroup group) => group == FpvOsdElementGroup.Main ? MAIN_GROUP_LABEL : EXTRA_GROUP_LABEL;
+		public static string GetGroupLabel(FpvOsdElementGroup group) => group switch
+		{
+			FpvOsdElementGroup.Main => MAIN_GROUP_LABEL,
+			FpvOsdElementGroup.CameraDrone => CAMERA_DRONE_GROUP_LABEL,
+			_ => EXTRA_GROUP_LABEL
+		};
 	}
 }

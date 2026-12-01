@@ -7,6 +7,7 @@ namespace UForce.FpvFlight.Rc
 		private bool _hasPreviousSwitch;
 		private bool _previousSwitch;
 		private bool _isWaitingForSwitchOff;
+		private bool _isHeldForHandover;
 
 		public bool IsArmed { get; private set; }
 		public ArmingBlockReason BlockReason { get; private set; }
@@ -18,11 +19,22 @@ namespace UForce.FpvFlight.Rc
 			_hasPreviousSwitch = false;
 			_previousSwitch = false;
 			_isWaitingForSwitchOff = false;
+			_isHeldForHandover = false;
 		}
 
 		public void ForceDisarm()
 		{
 			IsArmed = false;
+			_isHeldForHandover = false;
+		}
+
+		// A drone handed over in the air stays armed until the new radio's arm switch is first seen on, so a switch that is still
+		// off, or a keyboard that has not latched yet, does not drop it; from then on the switch disarms as usual.
+		public void RestoreArmed()
+		{
+			Reset();
+			IsArmed = true;
+			_isHeldForHandover = true;
 		}
 
 		public void Update(bool armSwitch, float throttle, float armThrottleMax, bool isLinkHealthy, ArmingBlockReason externalBlocks)
@@ -49,7 +61,11 @@ namespace UForce.FpvFlight.Rc
 
 			if (IsArmed)
 			{
-				if (!armSwitch)
+				if (_isHeldForHandover)
+				{
+					_isHeldForHandover = !armSwitch;
+				}
+				else if (!armSwitch)
 				{
 					IsArmed = false;
 				}

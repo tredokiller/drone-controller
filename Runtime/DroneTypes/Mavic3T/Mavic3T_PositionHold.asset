@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 74a5d631bb114fc9ac90e7205305b52e, type: 3}
+  m_Name: Mavic3T_PositionHold
+  m_EditorClassIdentifier: UForce.FpvFlight::UForce.FpvFlight.Assisted.PositionHoldProfile
+  _cine:
+    _maxHorizontalSpeed: 5
+    _maxClimbSpeed: 3
+    _maxDescentSpeed: 3
+    _tiltLimit: 15
+    _maxYawRate: 45
+  _normal:
+    _maxHorizontalSpeed: 15
+    _maxClimbSpeed: 6
+    _maxDescentSpeed: 6
+    _tiltLimit: 30
+    _maxYawRate: 90
+  _sport:
+    _maxHorizontalSpeed: 21
+    _maxClimbSpeed: 8
+    _maxDescentSpeed: 6
+    _tiltLimit: 35
+    _maxYawRate: 200
+  _attitudeTiltLimit: 30
+  _modeForAngle: 3
+  _modeForHorizon: 4
+  _modeForAcro: 5
+  _throttleCenter: 0.5
+  _throttleDeadband: 0.1
+  _stickDeadband: 0.05
+  _positionGain: 1
+  _velocityGain: 2
+  _velocityIntegralTime: 1.5
+  _velocityIntegralLimit: 4
+  _holdCaptureSpeed: 0.5
+  _tiltStrength: 6
+  _altitudeGain: 1
+  _verticalSpeedGain: 3
+  _verticalIntegralTime: 1
+  _verticalIntegralLimit: 4
+  _landingSpeed: 1.5
+  _fastDescentSpeed: 4
+  _fastDescentHeight: 15
+  _groundSensingRange: 30
+  _groundSlowdownGain: 0.8
+  _touchdownTime: 1
+  _isDisarmedOnTouchdown: 1
+  _returnAltitude: 100
+  _returnSpeed: 15
+  _returnClimbSpeed: 6
+  _landImmediatelyRadius: 5
+  _arrivalRadius: 2
+  _noGnssLandDelay: 20
+  _lowBatteryReturnCharge: 0.2
+  _criticalBatteryLandCharge: 0.1

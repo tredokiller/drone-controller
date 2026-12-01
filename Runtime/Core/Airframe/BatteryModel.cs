@@ -35,6 +35,13 @@ namespace UForce.FpvFlight.Airframe
 			ThrustScale = ComputeThrustScale(definition, Voltage, StateOfCharge);
 		}
 
+		// The same pack in another flight core: its charge and what it has given so far.
+		public void Restore(BatteryDefinition definition, float stateOfCharge, float usedMah)
+		{
+			Reset(definition, stateOfCharge);
+			UsedMah = Mathf.Max(0f, usedMah);
+		}
+
 		// referenceThrust is what the motors would produce on a full, unloaded pack. Solves the operating point
 		// (loaded voltage and thrust that agree with each other), drains the pack and returns the thrust produced.
 		public float Update(BatteryDefinition definition, AirframeDefinition airframe, float referenceThrust, float deltaTime)

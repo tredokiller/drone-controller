@@ -21,7 +21,7 @@ Each `FixedUpdate`, one `RcCommand` goes through this chain:
 1. **Radio link** (`RcLink`): latency, packet loss and hold-last-frame, driven by the project's `IRcLinkModel`.
 2. **Failsafe**, as in Betaflight:
    - After 0.1 s without a frame, stage 1 starts: sticks centered, throttle low (or hold/fixed).
-   - After `FailsafeDelay` (1.5 s by default), stage 2 drops the drone: disarm, motors stop, it falls.
+   - After `FailsafeDelay` (1.5 s by default), stage 2 drops the drone: disarm, motors stop, it falls. A camera drone can hover, land or return home instead (see Camera-drone flight).
 3. **Arming**: arms only on the arm switch's off-to-on edge with throttle low. Any blocker at that moment means the switch must be cycled. Blockers: throttle not low, rx loss, failsafe, battery at 1% or less, and the project's inhibits: payload armed (as in Interceptor Drones), crashed, held after a respawn, or any other reason.
 4. **Rates**: Betaflight RC rate, super rate and expo per axis. RC rate 1.00, super 0.70, expo 0 gives 666.7°/s at full stick.
 5. **Flight mode**, on the 3-position switch SB by default (Angle / Horizon / Acro):
@@ -51,6 +51,20 @@ Two physics models share the radio, link, failsafe, arming, battery, telemetry a
   - hard limits on speed and body rates.
 
   The P1-SUN, Sting, Zorelit v5 and SPYS types use it with their Interceptor presets. Angle and horizon modes work on top of it.
+
+### Camera-drone flight
+
+A `PositionHoldProfile` on `FpvFlightController` (or the drone type) makes the drone fly like a DJI Mavic on the Betaflight physics. `AssistedFlightController` sits in front of the angle loop and gives it a tilt, a yaw rate and a collective thrust:
+
+- **Speed modes** Cine / Normal / Sport (`FlightMode.PositionCine`, `PositionNormal`, `PositionSport`), each with its horizontal speed, climb and descent rates, tilt limit and yaw rate. The classic modes the radio sends map to them, by default SB rest / middle / active = C / N / S.
+- **Sticks**: roll and pitch command horizontal speed in the heading frame, yaw a yaw rate. Released sticks brake and then hold the position. The throttle stick commands the climb rate; its centre band holds the altitude.
+- **GNSS** from the project's `IGnssModel` (`SetGnssModel`; none = always available). Without it the drone flies in **ATTI** (`FlightMode.Attitude`): the sticks command tilt, the altitude is held, and the wind carries the drone.
+- **Take-off and landing**: on the ground the motors idle until the throttle goes above centre. Downward sensing (`FpvFlightController` raycasts `GroundSensingRange`) slows the descent near the ground. Held down on the ground, the drone stops its motors after `TouchdownTime`; the arm switch must then be cycled.
+- **Return to home**: the home point is where the drone is armed, or the project's `SetHomePoint`. The return climbs to `ReturnAltitude`, flies home facing it, descends and lands. Close to home it lands straight away. The pilot starts and cancels it with `RcCommand.ReturnHome`; a stick pushed past half cancels it too.
+- **Failsafe**: `FailsafeSettings.Procedure` replaces the stage 2 drop with Hover, Land or ReturnHome (stage `FailsafeStage.Procedure`). Stage 1 brakes and hovers. A return started by link loss continues when the link is back, until the pilot cancels it. Without GNSS the drone hovers drifting for `NoGnssLandDelay`, then lands.
+- **Battery**: at `LowBatteryReturnCharge` the drone returns home once; at `CriticalBatteryLandCharge` it lands where it is and the pilot can only steer it.
+
+`FlightTelemetry` adds the assisted state, return reason, GNSS, home distance and height; `Mode` is then the speed mode flown, or Attitude.
 
 Hover throttle, top speed, climb speed and flight time are **derived** from thrust, mass and drag; they are never set. The airframe and controller inspectors show them, and `FlightTelemetry.HoverThrottleEstimate` gives the live value.
 
@@ -172,6 +186,17 @@ As in FPV Defence Simulator, the pilot can show, hide and move OSD elements, mak
   - The demo opens it with **O**; **Shift+O** cycles the mode.
 - **Without a drone:** `FpvOsdPreview.Create(width, height)` renders the real OSD prefab over an FPV frame into an opaque texture. It uses fixed sample telemetry, so a menu can edit the layout on `preview.View`. Size it like the drone video. The prefab and the picture come from `Resources/UForce/FpvFlight/FpvOsdDefaults`, or can be passed in.
 
+### Camera-drone OSD
+
+`Osd/Prefabs/CameraDroneOsd.prefab` (Tools > UForce > FPV Flight > Build Camera Drone OSD Prefab; `FpvOsdDefaults.CameraDroneOsdPrefab`) is a DJI-style OSD on the same `FpvOsdView`, with the catalog's camera-drone group, all shown by default:
+
+- top: speed mode, `RC` and `HD` link, GNSS satellites, battery and flight time left (from the present drain), heading;
+- bottom: distance `D` and height `H` from home, horizontal and vertical speed;
+- sides: zoom and camera (`WIDE` / `ZOOM` / `IR`), gimbal pitch; a centre cross;
+- prompts: signal lost, RTH (low battery), landing (critical battery), no GNSS (ATTI), low battery.
+
+It keeps its own settings (`PlayerPrefsFpvOsdSettingsStore.CameraDrone`), apart from the FPV OSD's, and works with the same layout editing. `FpvOsdFlightSource` fills the new `FpvOsdData` fields from the assisted telemetry, `FpvGimbal` and `FpvCameraZoom`.
+
 ## Drone types
 
 `Runtime/DroneTypes` holds five `FpvDroneType` assets, each with its airframe, battery, rates, flight controller profile, camera rig and prefab:
@@ -190,6 +215,10 @@ The interceptors share the P1-SUN model, as in Interceptor Drones, and differ in
 - 25 ms motors and a 30 ms rate loop.
 
 It reaches 90% of full roll rate within 0.12 s, or 0.16 s with a 0.6 kg warhead. Real thrust, motor lag and quadratic drag stay, so its top speed still comes out of the physics. `type.Apply(controller)` gives a spawned prefab the type's flight assets, flight model and camera angles. Each prefab is playable on its own: flight controller, crash detector, camera with tilt, FPV video, OSD, onboard microphone, motor and collision sound, rotor wash, propellers and a thermal signature.
+
+**Mavic 3T** (`Mavic3T_Type`, prefab `CameraDroneMavic3T`, Tools > UForce > FPV Flight > Build Camera Drone (Mavic 3T)) is a camera drone on the Betaflight physics with a `PositionHoldProfile`: 0.92 kg with a 4S 5000 mAh pack, about 44 minutes of hover, 21 m/s in Sport. Its failsafe returns home after 6 s without the radio. The camera is an `FpvGimbal` (pitch -90° to +35°, stabilised) with `FpvCameraZoom` (1x to 56x from an 84° wide view), a clean digital profile (`FpvVideo_CameraDrone`) and the camera-drone OSD, with no FPV shake or uptilt. The motor sound is the FPV loop played lower. The model is a stand-in made of primitives until a real one is added.
+
+On a TX12 the camera drone uses the existing channels: SB = C / N / S, SE = motors, SC = gimbal up / hold / down (`FpvGimbal.SetPitchInput`), SA = camera, and the project's button for return to home (`RcCommand.ReturnHome`).
 
 The models came from Interceptor Drones: the strike FPV as is, P1-SUN converted from a 66 MB ASCII FBX to binary, textures reduced to 2048 with URP metallic/smoothness maps. There is no licence file for either model, and the motor, servo, touch and hit sounds are MGAssets (Asset Store) clips; check both before shipping outside the company.
 
