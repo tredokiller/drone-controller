@@ -163,6 +163,13 @@ namespace UForce.FpvFlight
 			ResetState();
 			r_link.RestoreFrame(state.LastCommand);
 			r_battery.Restore(_battery, state.StateOfCharge, state.UsedMah);
+			// The OSD reads the telemetry before the first step, so it shows the handed-over state at once rather than a reset.
+			_telemetry.BatteryStateOfCharge = r_battery.StateOfCharge;
+			_telemetry.BatteryVoltage = r_battery.Voltage;
+			_telemetry.BatteryCellVoltage = _battery ? r_battery.Voltage / _battery.CellCount : 0f;
+			_telemetry.BatteryUsedMah = r_battery.UsedMah;
+			_telemetry.Mode = state.LastCommand.Mode;
+			_telemetry.IsLinkHealthy = true;
 			if (!state.IsArmed)
 			{
 				return;
@@ -171,6 +178,8 @@ namespace UForce.FpvFlight
 			r_arming.RestoreArmed();
 			r_motor.Restore(state.MotorOutput);
 			r_assisted.ResumeFlight(state.IsAirborne, state.GroundAltitude, state.HasHome, state.HomePoint);
+			_telemetry.IsArmed = true;
+			_telemetry.MotorOutput = state.MotorOutput;
 		}
 
 		public FlightStepResult Step(in RcCommand command, in FlightBodyState body, in WindSample wind, float gravity, float deltaTime)
